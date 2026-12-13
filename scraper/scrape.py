@@ -53,8 +53,11 @@ def fetch(path: str, use_cache: bool, delay: float) -> str:
         try:
             r = session.get(BASE + path, timeout=30)
             r.raise_for_status()
-            r.encoding = r.apparent_encoding or "utf-8"
-            text = r.text
+            # STARS sends UTF-8. Don't let requests guess: a wrong guess turns "Ö" into "Ã–".
+            try:
+                text = r.content.decode("utf-8")
+            except UnicodeDecodeError:
+                text = r.content.decode("cp1254", errors="replace")
             CACHE.mkdir(exist_ok=True)
             f.write_text(text, encoding="utf-8")
             time.sleep(delay)
@@ -203,6 +206,11 @@ def scrape(sem: str, a: argparse.Namespace) -> None:
         list(pool.map(sched, all_secs))
 
     courses = [c for c in courses if c["sections"]]
+    # safety net: refuse to publish mis-decoded text such as "Ã–zensoy"
+    garbled = re.compile(r"[ÃÄÅÂ][\x80-\xbf\u0152-\u2122–—‘’“”•˜™šœžŸ¡-¿]|\ufffd")
+    dump = json.dumps(courses, ensure_ascii=False)
+    if m := garbled.search(dump):
+        sys.exit(f"garbled text in output near: {dump[max(0, m.start() - 40):m.end() + 20]!r}")
     out_dir = OUT / sem
     out_dir.mkdir(parents=True, exist_ok=True)
     meta = {"semester": sem, "scrapedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
