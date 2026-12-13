@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Course, Section, Session } from '../types'
 import { computeStats, emptyMask, generate, type Options, type Pick } from './schedule'
 import { buildIndex, searchCourses } from './search'
+import { shortInstructors } from './format'
 
 const ses = (day: Session['day'], start: number, end = start, spare = false): Session => ({ day, start, end, kind: 'lecture', spare })
 const sec = (id: string, sessions: Session[]): Section => ({ id, number: 1, instructors: [], quota: null, available: null, sessions })
@@ -85,4 +86,10 @@ describe('searchCourses', () => {
   it('matches compact codes', () => expect(searchCourses(idx, 'cs102')[0].code).toBe('CS 102'))
   it('matches title words', () => expect(searchCourses(idx, 'structures comp')[0].code).toBe('CS 201'))
   it('ignores Turkish accents', () => expect(searchCourses(idx, 'turk dili')[0].code).toBe('TURK 102'))
+})
+
+describe('shortInstructors', () => {
+  it('abbreviates given names', () => expect(shortInstructors(['Hakkı Turgay Kaptanoğlu'])).toBe('H. T. Kaptanoğlu'))
+  it('counts extra lecturers', () => expect(shortInstructors(['Aynur Dayanık', 'Fazlı Can'])).toBe('A. Dayanık +1'))
+  it('handles missing names', () => expect(shortInstructors([])).toBe('TBA'))
 })

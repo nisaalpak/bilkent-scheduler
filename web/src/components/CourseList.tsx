@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Course } from '../types'
 import { colorAt } from '../lib/colors'
-import { sectionNo, sectionNums, sessionsText } from '../lib/format'
+import { instructorsOf, sectionNo, sectionNums, sessionsText } from '../lib/format'
 
 interface Props {
   courses: Course[]
@@ -47,6 +47,11 @@ export function CourseList({ courses, excluded, shown, onToggleSection, onSetSec
                   </span>
                 </div>
                 <div className="truncate text-xs text-stone-500">{c.title}</div>
+                {sh.length > 0 && (
+                  <div className="truncate text-xs text-stone-700 dark:text-stone-300">
+                    {instructorsOf(c.sections.filter((s) => sh.includes(s.id))).join(', ') || 'Instructor TBA'}
+                  </div>
+                )}
               </button>
               <button type="button" onClick={() => setOpen(isOpen ? null : c.code)} className="rounded px-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200" aria-label="Toggle sections">
                 {isOpen ? '▴' : '▾'}

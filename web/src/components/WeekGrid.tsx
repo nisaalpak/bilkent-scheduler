@@ -1,6 +1,6 @@
 import type { Mask, Schedule } from '../lib/schedule'
 import { colorAt } from '../lib/colors'
-import { kindLabel, sectionNo, sectionNums } from '../lib/format'
+import { instructorsOf, kindLabel, sectionNo, sectionNums, shortInstructors } from '../lib/format'
 import { DAYS, DAY_INDEX, SLOTS, slotEnd, slotStart } from '../lib/time'
 
 interface Props {
@@ -19,7 +19,7 @@ export function WeekGrid({ schedule, colorOf, blocked, onToggleCell, onToggleDay
 
   return (
     <div className="overflow-x-auto">
-      <div className="grid min-w-[34rem] select-none text-xs" style={{ gridTemplateColumns: cols, gridTemplateRows: `2rem repeat(${SLOTS}, 2.75rem)` }}>
+      <div className="grid min-w-[34rem] select-none text-xs" style={{ gridTemplateColumns: cols, gridTemplateRows: `2rem repeat(${SLOTS}, 3.25rem)` }}>
         {days.map((d) => (
           <button
             key={d}
@@ -57,6 +57,7 @@ export function WeekGrid({ schedule, colorOf, blocked, onToggleCell, onToggleDay
           const color = colorAt(colorOf(g.course.code))
           const nums = sectionNums(g.sections.map((x) => x.id))
           const allNums = g.sections.map((x) => Number(sectionNo(x.id))).join('/')
+          const lecturers = instructorsOf(g.sections)
           return sec.sessions.map((ses, k) => {
             const d = DAY_INDEX[ses.day]
             if (!days.includes(d)) return null
@@ -64,7 +65,7 @@ export function WeekGrid({ schedule, colorOf, blocked, onToggleCell, onToggleDay
             return (
               <div
                 key={`${sec.id}-${k}`}
-                title={`${g.course.code} – ${g.course.title}\nSection ${allNums}\n${sec.instructors.join(', ')}\n${ses.day} ${slotStart(ses.start)}–${slotEnd(ses.end)}${ses.spare ? '\nSpare hour (S)' : ''}`}
+                title={`${g.course.code} – ${g.course.title}\nSection ${allNums}\n${lecturers.join(', ') || 'Instructor TBA'}\n${ses.day} ${slotStart(ses.start)}–${slotEnd(ses.end)}${ses.spare ? '\nSpare hour (S)' : ''}`}
                 className={`pointer-events-none z-10 m-px overflow-hidden rounded-md border-l-4 px-1.5 py-1 leading-tight ${color.block} ${ses.spare ? 'opacity-60' : ''}`}
                 style={{ gridColumn: col(d), gridRow: `${ses.start + 2} / ${ses.end + 3}` }}
               >
@@ -74,6 +75,7 @@ export function WeekGrid({ schedule, colorOf, blocked, onToggleCell, onToggleDay
                   {kind && ` · ${kind}`}
                   {ses.spare && ' · S'}
                 </div>
+                <div className="truncate opacity-75">{shortInstructors(lecturers)}</div>
               </div>
             )
           })
