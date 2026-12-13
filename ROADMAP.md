@@ -249,10 +249,9 @@ Write a line here each time you finish something. It keeps momentum.
 - [x] 2026-12-13: Phase 4, week grid with colors, ◀ ▶ and arrow keys, empty and too-many states, dark mode, mobile layout
 - [x] 2026-12-13: Phase 5, blocked hours (cell or whole day), sorting by balanced, fewest gaps, fewest days, start late, finish early; spare-hour toggle
 - [x] 2026-12-13: Phase 6 (partial), share link and copy sections. TODO: PNG and .ics export
-- [x] 2026-12-13: Phase 7 (prepared), GitHub Actions daily scrape, test and Pages deploy. TODO: push to GitHub and enable Pages
+- [x] 2026-12-13: Phase 7, live at https://nisaalpak.github.io/bilkent-scheduler/ with a daily STARS refresh via GitHub Actions
 
 ### Next up
-- [ ] Push to GitHub and enable Pages
 - [ ] .ics and PNG export
 - [ ] Rooms: STARS' schedule grid has no rooms; find another source or leave them out
 - [ ] Phase 8: curriculum view and prerequisites
