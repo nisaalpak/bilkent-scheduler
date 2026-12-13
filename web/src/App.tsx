@@ -3,6 +3,7 @@ import type { Course, SemesterData, SemesterMeta } from './types'
 import { CourseList } from './components/CourseList'
 import { CourseSearch } from './components/CourseSearch'
 import { WeekGrid } from './components/WeekGrid'
+import { ThemeSwitch } from './components/ThemeSwitch'
 import { generate, SORTS, type SortKey } from './lib/schedule'
 import { buildIndex } from './lib/search'
 import { defaults, fromHash, load, save, toHash, type Saved } from './lib/storage'
@@ -127,6 +128,8 @@ export default function App() {
     <div className="mx-auto flex min-h-screen max-w-7xl flex-col px-4 py-4 sm:px-6">
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-lg font-bold tracking-tight">Bilkent Scheduler</h1>
+        <div className="flex flex-wrap items-center gap-3">
+        <ThemeSwitch />
         <label className="flex items-center gap-2 text-sm">
           <span className="text-stone-500">Semester</span>
           <select
@@ -139,6 +142,7 @@ export default function App() {
             ))}
           </select>
         </label>
+        </div>
       </header>
 
       <div className="grid flex-1 grid-cols-1 gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
@@ -192,7 +196,7 @@ export default function App() {
 
           {current && (
             <p className="text-xs text-stone-500 tabular-nums">
-              {current.stats.days} days on campus · {current.stats.gaps} empty hours between classes
+              {current.stats.days} {current.stats.days === 1 ? 'day' : 'days'} on campus · {current.stats.gaps} empty {current.stats.gaps === 1 ? 'hour' : 'hours'} between classes
             </p>
           )}
 
