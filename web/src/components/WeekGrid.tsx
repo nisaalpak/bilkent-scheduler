@@ -19,7 +19,7 @@ export function WeekGrid({ schedule, colorOf, blocked, onToggleCell, onToggleDay
 
   return (
     <div className="overflow-x-auto">
-      <div className="grid min-w-[34rem] select-none text-xs" style={{ gridTemplateColumns: cols, gridTemplateRows: `2rem repeat(${SLOTS}, 3.25rem)` }}>
+      <div className="grid min-w-[34rem] select-none text-xs" style={{ gridTemplateColumns: cols, gridTemplateRows: `2rem repeat(${SLOTS}, 3.75rem)` }}>
         {days.map((d) => (
           <button
             key={d}
@@ -66,7 +66,7 @@ export function WeekGrid({ schedule, colorOf, blocked, onToggleCell, onToggleDay
               <div
                 key={`${sec.id}-${k}`}
                 title={`${g.course.code} – ${g.course.title}\nSection ${allNums}\n${lecturers.join(', ') || 'Instructor TBA'}\n${ses.day} ${slotStart(ses.start)}–${slotEnd(ses.end)}${ses.spare ? '\nSpare hour (S)' : ''}`}
-                className={`pointer-events-none z-10 m-px overflow-hidden rounded-md border-l-4 px-1.5 py-1 leading-tight ${color.block} ${ses.spare ? 'opacity-60' : ''}`}
+                className={`pointer-events-none z-10 m-px overflow-hidden rounded-md border-l-4 px-1.5 py-1 leading-[1.4] ${color.block} ${ses.spare ? 'opacity-60' : ''}`}
                 style={{ gridColumn: col(d), gridRow: `${ses.start + 2} / ${ses.end + 3}` }}
               >
                 <div className="truncate font-semibold">{g.course.code}</div>
