@@ -17,11 +17,14 @@ export function WeekGrid({ schedule, colorOf, blocked, onToggleCell, onToggleDay
   const usesWeekend = (d: number) => !!schedule?.mask[d] || !!blocked[d]
   const days = DAYS.map((_, i) => i).filter((i) => i < 5 || usesWeekend(i))
   const col = (d: number) => days.indexOf(d) + 2
-  const cols = `3.5rem repeat(${days.length}, minmax(0, 1fr))`
+  const cols = `6.5rem repeat(${days.length}, minmax(0, 1fr))`
 
   return (
     <div className="overflow-x-auto">
-      <div className="grid min-w-[34rem] select-none text-xs" style={{ gridTemplateColumns: cols, gridTemplateRows: `2rem repeat(${SLOTS}, ${ROW})` }}>
+      <div className="grid min-w-[38rem] select-none text-xs" style={{ gridTemplateColumns: cols, gridTemplateRows: `2rem repeat(${SLOTS}, ${ROW})` }}>
+        <div className="flex items-center justify-center border-b border-stone-200 bg-stone-100 font-semibold text-stone-600 dark:border-stone-800 dark:bg-stone-800/60 dark:text-stone-300" style={{ gridColumn: 1, gridRow: 1 }}>
+          Hours
+        </div>
         {days.map((d) => (
           <button
             key={d}
@@ -35,9 +38,12 @@ export function WeekGrid({ schedule, colorOf, blocked, onToggleCell, onToggleDay
           </button>
         ))}
         {Array.from({ length: SLOTS }, (_, s) => (
-          <div key={s} className="flex flex-col items-end pr-2 pt-1 leading-tight tabular-nums" style={{ gridColumn: 1, gridRow: s + 2 }}>
-            <span className="font-medium text-stone-600 dark:text-stone-300">{slotStart(s)}</span>
-            <span className="text-[10px] text-stone-400">{slotEnd(s)}</span>
+          <div
+            key={s}
+            className="flex items-center justify-center whitespace-nowrap border-b border-stone-200/70 bg-stone-100 font-medium text-stone-700 tabular-nums dark:border-stone-800 dark:bg-stone-800/60 dark:text-stone-300"
+            style={{ gridColumn: 1, gridRow: s + 2 }}
+          >
+            {slotStart(s)} - {slotEnd(s)}
           </div>
         ))}
         {days.flatMap((d) =>
