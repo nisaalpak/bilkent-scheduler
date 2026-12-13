@@ -61,40 +61,30 @@ export function WeekGrid({ schedule, colorOf, blocked, onToggleCell, onToggleDay
           const nums = sectionNums(g.sections.map((x) => x.id))
           const allNums = g.sections.map((x) => Number(sectionNo(x.id))).join('/')
           const lecturers = instructorsOf(g.sections)
-          return sec.sessions.map((ses, k) => {
+          // one block per class hour, so a 4-hour lab shows as 4 stacked blocks
+          return sec.sessions.flatMap((ses, k) => {
             const d = DAY_INDEX[ses.day]
-            if (!days.includes(d)) return null
+            if (!days.includes(d)) return []
             const kind = kindLabel(ses.kind)
-            const hours = ses.end - ses.start + 1
-            return (
-              <div
-                key={`${sec.id}-${k}`}
-                title={`${g.course.code} – ${g.course.title}\nSection ${allNums}\n${lecturers.join(', ') || 'Instructor TBA'}\n${ses.day} ${slotStart(ses.start)}–${slotEnd(ses.end)}${ses.spare ? '\nSpare hour' : ''}`}
-                className={`z-10 m-px cursor-default overflow-hidden rounded-md border-l-4 px-1.5 py-1 leading-[1.4] shadow-sm ${color.block}`}
-                style={{
-                  gridColumn: col(d),
-                  gridRow: `${ses.start + 2} / ${ses.end + 3}`,
-                  // a dashed divider at every class-hour boundary, so a 4-hour lab reads as 4 hours
-                  backgroundImage: `repeating-linear-gradient(to bottom, transparent 0 calc(${ROW} - 2px), color-mix(in srgb, currentColor 30%, transparent) calc(${ROW} - 2px) calc(${ROW} - 1px), transparent calc(${ROW} - 1px) ${ROW})`,
-                }}
-              >
-                {/* same background as the block, so the hour dividers pass behind the text instead of through it */}
-                <div className="w-fit max-w-full rounded-sm pr-1" style={{ backgroundColor: 'inherit' }}>
-                <div className="truncate font-semibold">{g.course.code}</div>
-                <div className="truncate opacity-75">
-                  Sec {nums}
-                  {kind && ` · ${kind}`}
-                  {ses.spare && ' · Spare'}
-                </div>
-                <div className="truncate opacity-75">{shortInstructors(lecturers)}</div>
-                {hours > 1 && (
-                  <div className="truncate font-medium tabular-nums">
-                    {slotStart(ses.start)}–{slotEnd(ses.end)} · {hours}h
+            return Array.from({ length: ses.end - ses.start + 1 }, (_, h) => {
+              const slot = ses.start + h
+              return (
+                <div
+                  key={`${sec.id}-${k}-${h}`}
+                  title={`${g.course.code} – ${g.course.title}\nSection ${allNums}\n${lecturers.join(', ') || 'Instructor TBA'}\n${ses.day} ${slotStart(slot)}–${slotEnd(slot)}${ses.spare ? '\nSpare hour' : ''}`}
+                  className={`z-10 m-px cursor-default overflow-hidden rounded-md border-l-4 px-1.5 py-1 leading-[1.4] shadow-sm ${color.block}`}
+                  style={{ gridColumn: col(d), gridRow: slot + 2 }}
+                >
+                  <div className="truncate font-semibold">{g.course.code}</div>
+                  <div className="truncate opacity-75">
+                    Sec {nums}
+                    {kind && ` · ${kind}`}
+                    {ses.spare && ' · Spare'}
                   </div>
-                )}
+                  <div className="truncate opacity-75">{shortInstructors(lecturers)}</div>
                 </div>
-              </div>
-            )
+              )
+            })
           })
         })}
       </div>
