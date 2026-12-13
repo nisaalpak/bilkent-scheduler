@@ -250,6 +250,10 @@ Write a line here each time you finish something. It keeps momentum.
 - [x] 2026-12-13: Phase 5, blocked hours (cell or whole day), sorting by balanced, fewest gaps, fewest days, start late, finish early; spare-hour toggle
 - [x] 2026-12-13: Phase 6 (partial), share link and copy sections. TODO: PNG and .ics export
 - [x] 2026-12-13: Phase 7, live at https://nisaalpak.github.io/bilkent-scheduler/ with a daily STARS refresh via GitHub Actions
+- [x] 2026-12-13: Lecturers shown everywhere; Turkish-character (UTF-8) fix plus a guard against garbled names
+- [x] 2026-12-13: Grid redesign: STARS-style "Hours" column (08:30 - 09:20), one block per class hour, "Spare" label
+- [x] 2026-12-13: Lecturer filter in the section panel (chips, search, All/None/Only these)
+- [x] 2026-12-13: Theme switch (Auto/Light/Dark), remembered per browser
 
 ### Next up
 - [ ] .ics and PNG export
