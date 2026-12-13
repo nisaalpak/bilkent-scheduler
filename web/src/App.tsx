@@ -1,0 +1,246 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { Course, SemesterData, SemesterMeta } from './types'
+import { CourseList } from './components/CourseList'
+import { CourseSearch } from './components/CourseSearch'
+import { WeekGrid } from './components/WeekGrid'
+import { generate, SORTS, type SortKey } from './lib/schedule'
+import { buildIndex } from './lib/search'
+import { defaults, fromHash, load, save, toHash, type Saved } from './lib/storage'
+import { semesterName } from './lib/time'
+
+const DATA = `${import.meta.env.BASE_URL}data/`
+const LIMIT = 20000
+
+export default function App() {
+  const [semesters, setSemesters] = useState<SemesterMeta[]>([])
+  const [sem, setSem] = useState<string | null>(null)
+  const [data, setData] = useState<SemesterData | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [st, setSt] = useState<Saved>(defaults())
+  const [view, setView] = useState<{ of: unknown; i: number }>({ of: null, i: 0 })
+  const [toast, setToast] = useState<string | null>(null)
+
+  // 1. semester list (+ shared link)
+  useEffect(() => {
+    fetch(DATA + 'semesters.json')
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.statusText)))
+      .then((list: SemesterMeta[]) => {
+        setSemesters(list)
+        const shared = fromHash(location.hash)
+        if (shared && list.some((m) => m.semester === shared.sem)) {
+          save(shared.sem, { ...load(shared.sem), ...shared.saved })
+          history.replaceState(null, '', location.pathname)
+          selectSemester(shared.sem)
+        } else if (list[0]) selectSemester(list[0].semester)
+      })
+      .catch(() => setError('Could not load the course list.'))
+  }, [])
+
+  function selectSemester(s: string) {
+    setSem(s)
+    setData(null)
+    setSt(load(s))
+  }
+
+  // 2. semester data
+  useEffect(() => {
+    if (!sem) return
+    fetch(`${DATA}${sem}/courses.json`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.statusText)))
+      .then(setData)
+      .catch(() => setError(`Could not load courses for ${semesterName(sem)}.`))
+  }, [sem])
+
+  const update = useCallback(
+    (fn: (s: Saved) => Saved) =>
+      setSt((s) => {
+        const n = fn(s)
+        if (sem) save(sem, n)
+        return n
+      }),
+    [sem],
+  )
+
+  const byCode = useMemo(() => new Map(data?.courses.map((c) => [c.code, c]) ?? []), [data])
+  const index = useMemo(() => buildIndex(data?.courses ?? []), [data])
+  const chosen = useMemo(() => st.codes.map((c) => byCode.get(c)).filter((c): c is Course => !!c), [st.codes, byCode])
+  const excluded = useMemo(() => new Set(st.excluded), [st.excluded])
+
+  const result = useMemo(() => {
+    const r = generate(chosen.map((course) => ({ course, excluded })), { spareBusy: st.spareBusy, blocked: st.blocked, limit: LIMIT })
+    const cmp = SORTS[st.sort].cmp
+    r.schedules.sort((a, b) => cmp(a.stats, b.stats))
+    return r
+  }, [chosen, excluded, st.spareBusy, st.blocked, st.sort])
+
+  // the shown index resets whenever a new result is computed
+  const idx = view.of === result ? view.i : 0
+  const total = result.schedules.length
+  const current = result.schedules[Math.min(idx, total - 1)] ?? null
+  const go = useCallback(
+    (delta: number) => total && setView((v) => ({ of: result, i: ((v.of === result ? v.i : 0) + delta + total) % total })),
+    [total, result],
+  )
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).tagName === 'INPUT') return
+      if (e.key === 'ArrowRight') go(1)
+      if (e.key === 'ArrowLeft') go(-1)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [go])
+
+  const colorOf = useCallback((code: string) => st.codes.indexOf(code), [st.codes])
+  const shown = useMemo(() => new Map(current?.groups.map((g) => [g.course.code, g.sections.map((s) => s.id)]) ?? []), [current])
+  const noHours = chosen.filter((c) => c.sections.every((s) => !s.sessions.length)).map((c) => c.code)
+
+  const flash = (msg: string) => {
+    setToast(msg)
+    setTimeout(() => setToast(null), 2000)
+  }
+  const copy = async (text: string, msg: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      flash(msg)
+    } catch {
+      flash('Copy failed')
+    }
+  }
+
+  const toggleBit = (s: Saved, d: number, bits: number) => {
+    const blocked = s.blocked.slice()
+    blocked[d] ^= bits
+    return { ...s, blocked }
+  }
+
+  if (error) return <Centered>{error}</Centered>
+  if (!sem || !data) return <Centered>Loading courses…</Centered>
+
+  return (
+    <div className="mx-auto flex min-h-screen max-w-7xl flex-col px-4 py-4 sm:px-6">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-lg font-bold tracking-tight">Bilkent Scheduler</h1>
+        <label className="flex items-center gap-2 text-sm">
+          <span className="text-stone-500">Semester</span>
+          <select
+            value={sem}
+            onChange={(e) => selectSemester(e.target.value)}
+            className="rounded-md border border-stone-300 bg-white px-2 py-1 dark:border-stone-700 dark:bg-stone-900"
+          >
+            {semesters.map((m) => (
+              <option key={m.semester} value={m.semester}>{semesterName(m.semester)}</option>
+            ))}
+          </select>
+        </label>
+      </header>
+
+      <div className="grid flex-1 grid-cols-1 gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
+        <aside className="min-w-0 space-y-3">
+          <CourseSearch index={index} selected={new Set(st.codes)} onAdd={(code) => update((s) => ({ ...s, codes: [...s.codes, code] }))} />
+          <CourseList
+            courses={chosen}
+            excluded={excluded}
+            shown={shown}
+            onRemove={(code) => update((s) => ({ ...s, codes: s.codes.filter((c) => c !== code) }))}
+            onToggleSection={(id) => update((s) => ({ ...s, excluded: s.excluded.includes(id) ? s.excluded.filter((x) => x !== id) : [...s.excluded, id] }))}
+            onSetSections={(ids, include) =>
+              update((s) => ({ ...s, excluded: include ? s.excluded.filter((x) => !ids.includes(x)) : [...new Set([...s.excluded, ...ids])] }))
+            }
+          />
+        </aside>
+
+        <main className="min-w-0 space-y-3">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <div className="flex items-center rounded-lg border border-stone-300 bg-white dark:border-stone-700 dark:bg-stone-900">
+              <button type="button" onClick={() => go(-1)} disabled={total < 2} className="px-3 py-1.5 disabled:opacity-30" aria-label="Previous schedule">◀</button>
+              <span className="min-w-28 text-center tabular-nums">
+                {total ? `${Math.min(idx, total - 1) + 1} / ${total}${result.truncated ? '+' : ''}` : '0 schedules'}
+              </span>
+              <button type="button" onClick={() => go(1)} disabled={total < 2} className="px-3 py-1.5 disabled:opacity-30" aria-label="Next schedule">▶</button>
+            </div>
+            <select
+              value={st.sort}
+              onChange={(e) => update((s) => ({ ...s, sort: e.target.value as SortKey }))}
+              className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 dark:border-stone-700 dark:bg-stone-900"
+              aria-label="Sort schedules"
+            >
+              {(Object.keys(SORTS) as SortKey[]).map((k) => <option key={k} value={k}>{SORTS[k].label}</option>)}
+            </select>
+            <label className="flex items-center gap-1.5 text-stone-600 dark:text-stone-300" title="Spare (S) hours are optional slots some courses reserve">
+              <input type="checkbox" checked={!st.spareBusy} onChange={() => update((s) => ({ ...s, spareBusy: !s.spareBusy }))} className="accent-stone-700" />
+              Allow clashes on spare (S) hours
+            </label>
+            <div className="ml-auto flex gap-2">
+              {st.blocked.some(Boolean) && (
+                <Btn onClick={() => update((s) => ({ ...s, blocked: defaults().blocked }))}>Clear blocked</Btn>
+              )}
+              {current && (
+                <Btn onClick={() => copy(current.groups.map((g) => g.sections.map((x) => x.id).join(' / ')).join('\n'), 'Sections copied')}>Copy sections</Btn>
+              )}
+              <Btn onClick={() => copy(location.origin + location.pathname + toHash(sem, st), 'Link copied')} disabled={!st.codes.length}>Share link</Btn>
+            </div>
+          </div>
+
+          <Status total={total} truncated={result.truncated} impossible={result.impossible} noHours={noHours} hasCourses={!!chosen.length} />
+
+          {current && (
+            <p className="text-xs text-stone-500 tabular-nums">
+              {current.stats.days} days on campus · {current.stats.gaps} empty hours between classes
+            </p>
+          )}
+
+          <div className="rounded-xl border border-stone-200 bg-white p-2 shadow-sm dark:border-stone-800 dark:bg-stone-900">
+            <WeekGrid
+              schedule={current}
+              colorOf={colorOf}
+              blocked={st.blocked}
+              onToggleCell={(d, s) => update((x) => toggleBit(x, d, 1 << s))}
+              onToggleDay={(d) => update((x) => toggleBit(x, d, x.blocked[d] === (1 << 14) - 1 ? x.blocked[d] : ~x.blocked[d] & ((1 << 14) - 1)))}
+            />
+          </div>
+          <p className="text-xs text-stone-500">Click an empty cell to block that hour; click a day name to block the whole day. Use ← → to flip through schedules.</p>
+        </main>
+      </div>
+
+      <footer className="mt-8 border-t border-stone-200 pt-3 text-xs text-stone-500 dark:border-stone-800">
+        Unofficial. Data from STARS, last updated {new Date(data.meta.scrapedAt).toLocaleString()}. Always confirm on STARS before registering.
+      </footer>
+
+      {toast && (
+        <div role="status" className="fixed bottom-4 left-1/2 -translate-x-1/2 rounded-lg bg-stone-900 px-3 py-2 text-sm text-white shadow-lg dark:bg-stone-100 dark:text-stone-900">
+          {toast}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Status({ total, truncated, impossible, noHours, hasCourses }: { total: number; truncated: boolean; impossible: string[]; noHours: string[]; hasCourses: boolean }) {
+  const msgs: string[] = []
+  if (impossible.length) msgs.push(`${impossible.join(', ')}: no section left. Re-enable sections or unblock hours.`)
+  else if (hasCourses && !total) msgs.push('These courses always clash. Try enabling more sections, unblocking hours, or allowing spare-hour clashes.')
+  if (truncated) msgs.push(`Showing the best of the first ${total.toLocaleString()} schedules. Remove sections to narrow it down.`)
+  if (noHours.length) msgs.push(`${noHours.join(', ')}: hours not announced on STARS yet, so not shown on the grid.`)
+  if (!msgs.length) return null
+  return (
+    <div className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+      {msgs.map((m) => <p key={m}>{m}</p>)}
+    </div>
+  )
+}
+
+function Btn(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      {...props}
+      className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 hover:bg-stone-100 disabled:opacity-40 dark:border-stone-700 dark:bg-stone-900 dark:hover:bg-stone-800"
+    />
+  )
+}
+
+function Centered({ children }: { children: React.ReactNode }) {
+  return <div className="grid min-h-screen place-items-center text-stone-500">{children}</div>
+}

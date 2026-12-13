@@ -1,0 +1,5 @@
+scraper/.cache/
+__pycache__/
+node_modules/
+web/dist/
+.DS_Store
