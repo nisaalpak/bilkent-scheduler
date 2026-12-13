@@ -11,6 +11,9 @@ import { semesterName } from './lib/time'
 const DATA = `${import.meta.env.BASE_URL}data/`
 const LIMIT = 20000
 
+// Read a shared link once at startup. Reading it inside an effect breaks when the effect runs twice.
+const SHARED = fromHash(location.hash)
+
 export default function App() {
   const [semesters, setSemesters] = useState<SemesterMeta[]>([])
   const [sem, setSem] = useState<string | null>(null)
@@ -26,7 +29,7 @@ export default function App() {
       .then((r) => (r.ok ? r.json() : Promise.reject(r.statusText)))
       .then((list: SemesterMeta[]) => {
         setSemesters(list)
-        const shared = fromHash(location.hash)
+        const shared = SHARED
         if (shared && list.some((m) => m.semester === shared.sem)) {
           save(shared.sem, { ...load(shared.sem), ...shared.saved })
           history.replaceState(null, '', location.pathname)

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import type { Course } from '../types'
 import { colorAt } from '../lib/colors'
-import { instructorsOf, sectionNo, sectionNums, sessionsText } from '../lib/format'
+import { SectionPanel } from './SectionPanel'
+import { instructorsOf, sectionNums } from '../lib/format'
 
 interface Props {
   courses: Course[]
@@ -27,7 +28,7 @@ export function CourseList({ courses, excluded, shown, onToggleSection, onSetSec
   return (
     <div className="space-y-2">
       <div className="flex justify-between px-1 text-xs text-stone-500">
-        <span>{courses.length} courses</span>
+        <span>{courses.length} {courses.length === 1 ? 'course' : 'courses'}</span>
         <span className="tabular-nums">{credits} credits · {ects} ECTS</span>
       </div>
       {courses.map((c, i) => {
@@ -61,27 +62,7 @@ export function CourseList({ courses, excluded, shown, onToggleSection, onSetSec
               </button>
             </div>
             {isOpen && (
-              <div className="border-t border-stone-100 px-3 py-2 dark:border-stone-800">
-                <div className="mb-1 flex gap-3 text-xs">
-                  <button type="button" className="text-stone-500 underline-offset-2 hover:underline" onClick={() => onSetSections(c.sections.map((s) => s.id), true)}>All</button>
-                  <button type="button" className="text-stone-500 underline-offset-2 hover:underline" onClick={() => onSetSections(c.sections.map((s) => s.id), false)}>None</button>
-                </div>
-                <ul className="space-y-1">
-                  {c.sections.map((s) => (
-                    <li key={s.id}>
-                      <label className={`flex cursor-pointer gap-2 rounded px-1 py-1 text-xs hover:bg-stone-50 dark:hover:bg-stone-800 ${sh.includes(s.id) ? 'bg-stone-100 dark:bg-stone-800' : ''}`}>
-                        <input type="checkbox" checked={!excluded.has(s.id)} onChange={() => onToggleSection(s.id)} className="mt-0.5 accent-stone-700" />
-                        <span className="w-6 shrink-0 font-semibold tabular-nums">{Number(sectionNo(s.id))}</span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate">{s.instructors.join(', ') || 'Instructor TBA'}</span>
-                          <span className="block text-stone-500">{sessionsText(s)}</span>
-                        </span>
-                        {s.available != null && <span className="shrink-0 text-stone-400 tabular-nums" title="Available quota">{s.available}</span>}
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <SectionPanel course={c} excluded={excluded} shown={sh} onToggleSection={onToggleSection} onSetSections={onSetSections} />
             )}
           </div>
         )
