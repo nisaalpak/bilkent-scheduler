@@ -22,7 +22,7 @@ export default function App() {
 
   // 1. semester list (+ shared link)
   useEffect(() => {
-    fetch(DATA + 'semesters.json')
+    fetch(DATA + 'semesters.json', { cache: 'no-cache' }) // always revalidate: it says when data last changed
       .then((r) => (r.ok ? r.json() : Promise.reject(r.statusText)))
       .then((list: SemesterMeta[]) => {
         setSemesters(list)
@@ -45,11 +45,13 @@ export default function App() {
   // 2. semester data
   useEffect(() => {
     if (!sem) return
-    fetch(`${DATA}${sem}/courses.json`)
+    // the scrape time in the URL busts stale browser caches whenever the data changes
+    const version = semesters.find((m) => m.semester === sem)?.scrapedAt ?? ''
+    fetch(`${DATA}${sem}/courses.json?v=${encodeURIComponent(version)}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(r.statusText)))
       .then(setData)
       .catch(() => setError(`Could not load courses for ${semesterName(sem)}.`))
-  }, [sem])
+  }, [sem, semesters])
 
   const update = useCallback(
     (fn: (s: Saved) => Saved) =>
