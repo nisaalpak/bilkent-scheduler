@@ -9,7 +9,7 @@ export function sessionsText(s: Section): string {
   return s.sessions
     .map((x) => {
       const k = kindLabel(x.kind)
-      return `${x.day} ${slotStart(x.start)}–${slotEnd(x.end)}${k ? ` ${k}` : ''}${x.spare ? ' (S)' : ''}`
+      return `${x.day} ${slotStart(x.start)}–${slotEnd(x.end)}${k ? ` ${k}` : ''}${x.spare ? ' (spare)' : ''}`
     })
     .join(' · ')
 }

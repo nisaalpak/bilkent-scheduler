@@ -170,9 +170,9 @@ export default function App() {
             >
               {(Object.keys(SORTS) as SortKey[]).map((k) => <option key={k} value={k}>{SORTS[k].label}</option>)}
             </select>
-            <label className="flex items-center gap-1.5 text-stone-600 dark:text-stone-300" title="Spare (S) hours are optional slots some courses reserve">
+            <label className="flex items-center gap-1.5 text-stone-600 dark:text-stone-300" title="Spare hours are optional slots some courses reserve">
               <input type="checkbox" checked={!st.spareBusy} onChange={() => update((s) => ({ ...s, spareBusy: !s.spareBusy }))} className="accent-stone-700" />
-              Allow clashes on spare (S) hours
+              Allow clashes on spare hours
             </label>
             <div className="ml-auto flex gap-2">
               {st.blocked.some(Boolean) && (

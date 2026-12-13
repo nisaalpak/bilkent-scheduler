@@ -11,6 +11,8 @@ interface Props {
   onToggleDay: (day: number) => void
 }
 
+const ROW = '3.75rem' // one 50-minute class hour + 10-minute break
+
 export function WeekGrid({ schedule, colorOf, blocked, onToggleCell, onToggleDay }: Props) {
   const usesWeekend = (d: number) => !!schedule?.mask[d] || !!blocked[d]
   const days = DAYS.map((_, i) => i).filter((i) => i < 5 || usesWeekend(i))
@@ -19,7 +21,7 @@ export function WeekGrid({ schedule, colorOf, blocked, onToggleCell, onToggleDay
 
   return (
     <div className="overflow-x-auto">
-      <div className="grid min-w-[34rem] select-none text-xs" style={{ gridTemplateColumns: cols, gridTemplateRows: `2rem repeat(${SLOTS}, 3.75rem)` }}>
+      <div className="grid min-w-[34rem] select-none text-xs" style={{ gridTemplateColumns: cols, gridTemplateRows: `2rem repeat(${SLOTS}, ${ROW})` }}>
         {days.map((d) => (
           <button
             key={d}
@@ -33,8 +35,9 @@ export function WeekGrid({ schedule, colorOf, blocked, onToggleCell, onToggleDay
           </button>
         ))}
         {Array.from({ length: SLOTS }, (_, s) => (
-          <div key={s} className="pr-2 pt-0.5 text-right leading-tight text-stone-400 tabular-nums" style={{ gridColumn: 1, gridRow: s + 2 }}>
-            {slotStart(s)}
+          <div key={s} className="flex flex-col items-end pr-2 pt-1 leading-tight tabular-nums" style={{ gridColumn: 1, gridRow: s + 2 }}>
+            <span className="font-medium text-stone-600 dark:text-stone-300">{slotStart(s)}</span>
+            <span className="text-[10px] text-stone-400">{slotEnd(s)}</span>
           </div>
         ))}
         {days.flatMap((d) =>
@@ -62,20 +65,34 @@ export function WeekGrid({ schedule, colorOf, blocked, onToggleCell, onToggleDay
             const d = DAY_INDEX[ses.day]
             if (!days.includes(d)) return null
             const kind = kindLabel(ses.kind)
+            const hours = ses.end - ses.start + 1
             return (
               <div
                 key={`${sec.id}-${k}`}
-                title={`${g.course.code} – ${g.course.title}\nSection ${allNums}\n${lecturers.join(', ') || 'Instructor TBA'}\n${ses.day} ${slotStart(ses.start)}–${slotEnd(ses.end)}${ses.spare ? '\nSpare hour (S)' : ''}`}
-                className={`pointer-events-none z-10 m-px overflow-hidden rounded-md border-l-4 px-1.5 py-1 leading-[1.4] ${color.block} ${ses.spare ? 'opacity-60' : ''}`}
-                style={{ gridColumn: col(d), gridRow: `${ses.start + 2} / ${ses.end + 3}` }}
+                title={`${g.course.code} – ${g.course.title}\nSection ${allNums}\n${lecturers.join(', ') || 'Instructor TBA'}\n${ses.day} ${slotStart(ses.start)}–${slotEnd(ses.end)}${ses.spare ? '\nSpare hour' : ''}`}
+                className={`z-10 m-px cursor-default overflow-hidden rounded-md border-l-4 px-1.5 py-1 leading-[1.4] shadow-sm ${color.block}`}
+                style={{
+                  gridColumn: col(d),
+                  gridRow: `${ses.start + 2} / ${ses.end + 3}`,
+                  // a dashed divider at every class-hour boundary, so a 4-hour lab reads as 4 hours
+                  backgroundImage: `repeating-linear-gradient(to bottom, transparent 0 calc(${ROW} - 2px), color-mix(in srgb, currentColor 30%, transparent) calc(${ROW} - 2px) calc(${ROW} - 1px), transparent calc(${ROW} - 1px) ${ROW})`,
+                }}
               >
+                {/* same background as the block, so the hour dividers pass behind the text instead of through it */}
+                <div className="w-fit max-w-full rounded-sm pr-1" style={{ backgroundColor: 'inherit' }}>
                 <div className="truncate font-semibold">{g.course.code}</div>
                 <div className="truncate opacity-75">
                   Sec {nums}
                   {kind && ` · ${kind}`}
-                  {ses.spare && ' · S'}
+                  {ses.spare && ' · Spare'}
                 </div>
                 <div className="truncate opacity-75">{shortInstructors(lecturers)}</div>
+                {hours > 1 && (
+                  <div className="truncate font-medium tabular-nums">
+                    {slotStart(ses.start)}–{slotEnd(ses.end)} · {hours}h
+                  </div>
+                )}
+                </div>
               </div>
             )
           })
