@@ -204,7 +204,7 @@ export default function App() {
           {current && (
             <p className="text-xs text-stone-500 tabular-nums">
               {current.stats.days} {current.stats.days === 1 ? 'day' : 'days'} on campus · {current.stats.gaps} empty {current.stats.gaps === 1 ? 'hour' : 'hours'} between classes
-              {current.clash > 0 && <span className="font-semibold text-red-600 dark:text-red-400"> · {current.clash} clashing {current.clash === 1 ? 'hour' : 'hours'}</span>}
+              {current.clash > 0 && <span className="font-semibold text-pink-600 dark:text-pink-400"> · {current.clash} clashing {current.clash === 1 ? 'hour' : 'hours'}</span>}
             </p>
           )}
 
@@ -228,13 +228,15 @@ export default function App() {
       </footer>
 
       {toast && (
-        <div role="status" className="fixed bottom-4 left-1/2 -translate-x-1/2 rounded-lg bg-stone-900 px-3 py-2 text-sm text-white shadow-lg dark:bg-stone-100 dark:text-stone-900">
+        <div role="status" className="fixed bottom-4 left-1/2 -translate-x-1/2 rounded-full border border-pink-200 bg-pink-50 px-3 py-1 text-xs font-medium text-pink-800 shadow-sm dark:border-pink-900/70 dark:bg-pink-950 dark:text-pink-100">
           {toast}
         </div>
       )}
     </div>
   )
 }
+
+const NOTICE = 'w-fit max-w-full space-y-0.5 rounded-md border border-pink-200 bg-pink-50 px-2.5 py-1 text-xs leading-relaxed text-pink-900 dark:border-pink-900/70 dark:bg-pink-950/50 dark:text-pink-100'
 
 function Status({ total, truncated, impossible, noHours, hasCourses }: { total: number; truncated: boolean; impossible: string[]; noHours: string[]; hasCourses: boolean }) {
   const msgs: string[] = []
@@ -244,7 +246,7 @@ function Status({ total, truncated, impossible, noHours, hasCourses }: { total: 
   if (noHours.length) msgs.push(`${noHours.join(', ')}: hours not announced on STARS yet, so not shown on the grid.`)
   if (!msgs.length) return null
   return (
-    <div className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+    <div className={NOTICE}>
       {msgs.map((m) => <p key={m}>{m}</p>)}
     </div>
   )
@@ -262,17 +264,10 @@ function ClashList({ clashes }: { clashes: ReturnType<typeof findClashes> }) {
   }
   const allSpare = clashes.every((c) => c.spare)
   return (
-    <div
-      className={`space-y-0.5 rounded-lg border px-3 py-2 text-sm ${
-        allSpare
-          ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100'
-          : 'border-red-300 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-100'
-      }`}
-    >
-      <p className="font-semibold">{allSpare ? 'Clashes on spare hours' : 'Clashes in this schedule'}</p>
+    <div className={NOTICE}>
       {[...byCourses].map(([codes, e]) => (
         <p key={codes}>
-          <span className="font-medium">{codes}</span>: {e.hours.join(', ')}
+          <span className="font-semibold">{allSpare ? 'Spare-hour clash' : 'Clash'}:</span> {codes} · {e.hours.join(', ')}
         </p>
       ))}
     </div>
