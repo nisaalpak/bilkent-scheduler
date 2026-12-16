@@ -31,6 +31,9 @@ so whatever goes to `main` is live for them within a couple of minutes.
 - Class hours are 14 slots, `08:30 - 09:20` through `21:30 - 22:20`. The hours column copies STARS' format.
 - The grid draws **one identical block per class hour**: code, "Sec N · kind · Spare", and short lecturer names.
   Don't draw dividers or time ranges inside blocks, and don't fade spare hours. Spare hours carry a "Spare" label instead.
+- Clashes: a "Clashes" select (storage key `clashes`: none/spare/1/2/3/any). Outside 'none', spare-hour overlaps are free.
+  The generator searches by exact clash count (0, 1, 2…) so the 20k cap never hides better schedules; fewer clashes always sort first.
+  Clashing courses sit side by side in one cell, outlined red (amber if only a spare hour overlaps), and are listed above the grid.
 - Semester codes are YYYYT, where T is 1 (Fall), 2 (Spring) or 3 (Summer). The scraper keeps the semester STARS marks as current plus any newer one.
 - STARS gives no room information. Hours for upcoming semesters fill in over time, and the UI says when they are missing.
 - Data cache-busting: `semesters.json` is fetched with no-cache, and `courses.json` with `?v=<scrapedAt>`.

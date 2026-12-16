@@ -5,17 +5,43 @@ export interface Saved {
   excluded: string[]
   blocked: number[]
   sort: SortKey
-  spareBusy: boolean
+  clashes: ClashMode
 }
 
-export const defaults = (): Saved => ({ codes: [], excluded: [], blocked: [0, 0, 0, 0, 0, 0, 0], sort: 'balanced', spareBusy: true })
+/** How much overlap between courses is allowed. Spare-hour overlaps are free in every mode but 'none'. */
+export type ClashMode = 'none' | 'spare' | '1' | '2' | '3' | 'any'
+
+// a list, not an object: object keys like '1' would be reordered ahead of the others
+export const CLASH_MODES: [ClashMode, string][] = [
+  ['none', 'No clashes'],
+  ['spare', 'Clashes on spare hours only'],
+  ['1', 'Up to 1 clashing hour'],
+  ['2', 'Up to 2 clashing hours'],
+  ['3', 'Up to 3 clashing hours'],
+  ['any', 'Any number of clashes'],
+]
+
+export function clashOptions(mode: ClashMode): { spareBusy: boolean; maxClash: number } {
+  if (mode === 'none') return { spareBusy: true, maxClash: 0 }
+  if (mode === 'spare') return { spareBusy: false, maxClash: 0 }
+  return { spareBusy: false, maxClash: mode === 'any' ? Infinity : Number(mode) }
+}
+
+export const defaults = (): Saved => ({ codes: [], excluded: [], blocked: [0, 0, 0, 0, 0, 0, 0], sort: 'balanced', clashes: 'none' })
 
 const key = (sem: string) => `bilkent-scheduler:v1:${sem}`
 
 export function load(sem: string): Saved {
   try {
     const raw = localStorage.getItem(key(sem))
-    if (raw) return { ...defaults(), ...JSON.parse(raw) }
+    if (raw) {
+      const { spareBusy, ...saved } = JSON.parse(raw)
+      // older saves had only a spare-hour checkbox
+      const migrated: Partial<Saved> = spareBusy === false ? { clashes: 'spare' } : {}
+      const s: Saved = { ...defaults(), ...migrated, ...saved }
+      if (!CLASH_MODES.some(([k]) => k === s.clashes)) s.clashes = 'none'
+      return s
+    }
   } catch { /* storage unavailable */ }
   return defaults()
 }

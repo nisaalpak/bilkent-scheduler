@@ -6,13 +6,15 @@ export type Mask = number[]
 
 export const emptyMask = (): Mask => [0, 0, 0, 0, 0, 0, 0]
 
-export function sectionMask(s: Section, spareBusy: boolean): Mask {
-  const m = emptyMask()
+/** Hours of a section, split into regular hours and spare hours. */
+export function sectionMasks(s: Section): { hard: Mask; spare: Mask } {
+  const hard = emptyMask()
+  const spare = emptyMask()
   for (const ses of s.sessions) {
-    if (ses.spare && !spareBusy) continue
+    const m = ses.spare ? spare : hard
     for (let i = ses.start; i <= ses.end; i++) m[DAY_INDEX[ses.day]] |= 1 << i
   }
-  return m
+  return { hard, spare }
 }
 
 export function overlaps(a: Mask, b: Mask): boolean {
@@ -20,11 +22,27 @@ export function overlaps(a: Mask, b: Mask): boolean {
   return false
 }
 
+const popcount = (x: number) => {
+  let n = 0
+  for (; x; x &= x - 1) n++
+  return n
+}
+
+/** Number of hours two masks share. */
+export function overlapHours(a: Mask, b: Mask): number {
+  let n = 0
+  for (let d = 0; d < 7; d++) n += popcount(a[d] & b[d])
+  return n
+}
+
 /** Sections of one course that meet at exactly the same times. Picking any of them gives the same week. */
 export interface Group {
   course: Course
   sections: Section[]
-  mask: Mask
+  /** hours that count as a clash when they overlap another course */
+  hard: Mask
+  /** hours that may overlap freely (spare hours, when spare clashes are allowed) */
+  soft: Mask
 }
 
 export interface Pick {
@@ -33,14 +51,20 @@ export interface Pick {
 }
 
 export interface Options {
+  /** spare hours count as clashes like any other hour */
   spareBusy: boolean
+  /** clash hours allowed per schedule (Infinity = any) */
+  maxClash: number
   blocked: Mask
   limit: number
 }
 
 export interface Schedule {
   groups: Group[]
+  /** every hour taken, spare hours included */
   mask: Mask
+  /** hours where two courses overlap, not counting free spare-hour overlaps */
+  clash: number
   stats: Stats
 }
 
@@ -55,16 +79,22 @@ export function buildGroups(p: Pick, opts: Options): Group[] {
   const byKey = new Map<string, Group>()
   for (const s of p.course.sections) {
     if (p.excluded.has(s.id)) continue
-    const mask = sectionMask(s, opts.spareBusy)
-    if (overlaps(mask, opts.blocked)) continue
-    const key = mask.join(',')
+    const m = sectionMasks(s)
+    const hard = opts.spareBusy ? m.hard.map((h, d) => h | m.spare[d]) : m.hard
+    const soft = opts.spareBusy ? emptyMask() : m.spare
+    if (overlaps(hard, opts.blocked)) continue
+    const key = `${hard.join(',')}|${soft.join(',')}`
     const g = byKey.get(key)
     if (g) g.sections.push(s)
-    else byKey.set(key, { course: p.course, sections: [s], mask })
+    else byKey.set(key, { course: p.course, sections: [s], hard, soft })
   }
   return [...byKey.values()]
 }
 
+/**
+ * All combinations with at most `maxClash` clash hours. Searches clash-free schedules first,
+ * then those with 1 clash hour, and so on, so the result limit never crowds out better schedules.
+ */
 export function generate(picks: Pick[], opts: Options): Result {
   const lists = picks.map((p) => buildGroups(p, opts))
   const impossible = picks.filter((_, i) => lists[i].length === 0).map((p) => p.course.code)
@@ -73,35 +103,75 @@ export function generate(picks: Pick[], opts: Options): Result {
   // fewest options first: prunes the search tree early
   const order = lists.map((_, i) => i).sort((a, b) => lists[a].length - lists[b].length)
   const sorted = order.map((i) => lists[i])
-  const occ = emptyMask()
   const chosen: Group[] = []
   const schedules: Schedule[] = []
   let truncated = false
+  let overBudget = false // some branch was cut for clashing more than the current pass allows
 
-  const rec = (i: number): void => {
+  const rec = (i: number, hard: Mask, all: Mask, clash: number, target: number): void => {
     if (truncated) return
     if (i === sorted.length) {
+      if (clash !== target) return
       if (schedules.length >= opts.limit) {
         truncated = true
         return
       }
-      const mask = occ.slice()
       // restore the user's course order for display
       const groups = order.map((_, k) => chosen[order.indexOf(k)])
-      schedules.push({ groups, mask, stats: computeStats(mask) })
+      schedules.push({ groups, mask: all, clash, stats: computeStats(hard) })
       return
     }
     for (const g of sorted[i]) {
-      if (overlaps(occ, g.mask)) continue
-      for (let d = 0; d < 7; d++) occ[d] |= g.mask[d]
+      const c = clash + overlapHours(hard, g.hard)
+      if (c > target) {
+        overBudget = true
+        continue
+      }
       chosen.push(g)
-      rec(i + 1)
+      rec(
+        i + 1,
+        hard.map((m, d) => m | g.hard[d]),
+        all.map((m, d) => m | g.hard[d] | g.soft[d]),
+        c,
+        target,
+      )
       chosen.pop()
-      for (let d = 0; d < 7; d++) occ[d] ^= g.mask[d]
     }
   }
-  rec(0)
+  for (let target = 0; target <= opts.maxClash && !truncated; target++) {
+    overBudget = false
+    rec(0, emptyMask(), emptyMask(), 0, target)
+    if (!overBudget) break // nothing clashes more than this: later passes would find nothing
+  }
   return { schedules, truncated, impossible }
+}
+
+export interface Clash {
+  day: number
+  slot: number
+  codes: string[]
+  /** every hour in this slot except one is a spare hour, so the overlap is free */
+  spare: boolean
+}
+
+/** Hours where two or more courses of a schedule meet at once. */
+export function findClashes(s: Schedule): Clash[] {
+  const cells = new Map<number, { codes: string[]; hard: number }>()
+  for (const g of s.groups) {
+    for (const ses of g.sections[0].sessions) {
+      for (let slot = ses.start; slot <= ses.end; slot++) {
+        const key = DAY_INDEX[ses.day] * SLOTS + slot
+        const c = cells.get(key) ?? { codes: [], hard: 0 }
+        if (!c.codes.includes(g.course.code)) c.codes.push(g.course.code)
+        if (!ses.spare) c.hard++
+        cells.set(key, c)
+      }
+    }
+  }
+  return [...cells]
+    .filter(([, c]) => c.codes.length > 1)
+    .sort(([a], [b]) => a - b)
+    .map(([key, c]) => ({ day: Math.floor(key / SLOTS), slot: key % SLOTS, codes: c.codes, spare: c.hard <= 1 }))
 }
 
 export interface Stats {

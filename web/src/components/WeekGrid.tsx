@@ -11,6 +11,16 @@ interface Props {
   onToggleDay: (day: number) => void
 }
 
+interface Block {
+  key: string
+  code: string
+  spare: boolean
+  color: string
+  line: string
+  lecturers: string
+  title: string
+}
+
 const ROW = '3.75rem' // one 50-minute class hour + 10-minute break
 
 export function WeekGrid({ schedule, colorOf, blocked, onToggleCell, onToggleDay }: Props) {
@@ -18,6 +28,36 @@ export function WeekGrid({ schedule, colorOf, blocked, onToggleCell, onToggleDay
   const days = DAYS.map((_, i) => i).filter((i) => i < 5 || usesWeekend(i))
   const col = (d: number) => days.indexOf(d) + 2
   const cols = `6.5rem repeat(${days.length}, minmax(0, 1fr))`
+
+  // one block per class hour (a 4-hour lab shows as 4 stacked blocks); clashing courses share a cell
+  const cells = new Map<number, Block[]>()
+  for (const g of schedule?.groups ?? []) {
+    const sec = g.sections[0]
+    const color = colorAt(colorOf(g.course.code)).block
+    const nums = sectionNums(g.sections.map((x) => x.id))
+    const allNums = g.sections.map((x) => Number(sectionNo(x.id))).join('/')
+    const lecturers = instructorsOf(g.sections)
+    sec.sessions.forEach((ses, k) => {
+      const d = DAY_INDEX[ses.day]
+      if (!days.includes(d)) return
+      const kind = kindLabel(ses.kind)
+      for (let slot = ses.start; slot <= ses.end; slot++) {
+        const key = d * SLOTS + slot
+        const list = cells.get(key) ?? []
+        if (list.some((b) => b.code === g.course.code)) continue
+        list.push({
+          key: `${sec.id}-${k}-${slot}`,
+          code: g.course.code,
+          spare: !!ses.spare,
+          color,
+          line: `Sec ${nums}${kind ? ` · ${kind}` : ''}${ses.spare ? ' · Spare' : ''}`,
+          lecturers: shortInstructors(lecturers),
+          title: `${g.course.code} – ${g.course.title}\nSection ${allNums}\n${lecturers.join(', ') || 'Instructor TBA'}\n${ses.day} ${slotStart(slot)}–${slotEnd(slot)}${ses.spare ? '\nSpare hour' : ''}`,
+        })
+        cells.set(key, list)
+      }
+    })
+  }
 
   return (
     <div className="overflow-x-auto">
@@ -61,37 +101,31 @@ export function WeekGrid({ schedule, colorOf, blocked, onToggleCell, onToggleDay
             )
           }),
         )}
-        {schedule?.groups.flatMap((g) => {
-          const sec = g.sections[0]
-          const color = colorAt(colorOf(g.course.code))
-          const nums = sectionNums(g.sections.map((x) => x.id))
-          const allNums = g.sections.map((x) => Number(sectionNo(x.id))).join('/')
-          const lecturers = instructorsOf(g.sections)
-          // one block per class hour, so a 4-hour lab shows as 4 stacked blocks
-          return sec.sessions.flatMap((ses, k) => {
-            const d = DAY_INDEX[ses.day]
-            if (!days.includes(d)) return []
-            const kind = kindLabel(ses.kind)
-            return Array.from({ length: ses.end - ses.start + 1 }, (_, h) => {
-              const slot = ses.start + h
-              return (
+        {[...cells].map(([key, blocks]) => {
+          const d = Math.floor(key / SLOTS)
+          const slot = key % SLOTS
+          const clash = blocks.length > 1
+          // a clash where only spare hours overlap is allowed for free, so it gets a softer outline
+          const hardClash = blocks.filter((b) => !b.spare).length > 1
+          return (
+            <div
+              key={key}
+              className={`z-10 m-px flex min-w-0 gap-px ${clash ? `rounded-md ring-2 ${hardClash ? 'ring-red-500' : 'ring-amber-400'}` : ''}`}
+              style={{ gridColumn: col(d), gridRow: slot + 2 }}
+            >
+              {blocks.map((b) => (
                 <div
-                  key={`${sec.id}-${k}-${h}`}
-                  title={`${g.course.code} – ${g.course.title}\nSection ${allNums}\n${lecturers.join(', ') || 'Instructor TBA'}\n${ses.day} ${slotStart(slot)}–${slotEnd(slot)}${ses.spare ? '\nSpare hour' : ''}`}
-                  className={`z-10 m-px cursor-default overflow-hidden rounded-md border-l-4 px-1.5 py-1 leading-[1.4] shadow-sm ${color.block}`}
-                  style={{ gridColumn: col(d), gridRow: slot + 2 }}
+                  key={b.key}
+                  title={`${b.title}${clash ? `\nClashes with ${blocks.filter((o) => o !== b).map((o) => o.code).join(', ')}` : ''}`}
+                  className={`min-w-0 flex-1 cursor-default overflow-hidden rounded-md border-l-4 px-1.5 py-1 leading-[1.4] shadow-sm ${b.color}`}
                 >
-                  <div className="truncate font-semibold">{g.course.code}</div>
-                  <div className="truncate opacity-75">
-                    Sec {nums}
-                    {kind && ` · ${kind}`}
-                    {ses.spare && ' · Spare'}
-                  </div>
-                  <div className="truncate opacity-75">{shortInstructors(lecturers)}</div>
+                  <div className="truncate font-semibold">{b.code}</div>
+                  <div className="truncate opacity-75">{b.line}</div>
+                  <div className="truncate opacity-75">{b.lecturers}</div>
                 </div>
-              )
-            })
-          })
+              ))}
+            </div>
+          )
         })}
       </div>
     </div>

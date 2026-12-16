@@ -4,10 +4,10 @@ import { CourseList } from './components/CourseList'
 import { CourseSearch } from './components/CourseSearch'
 import { WeekGrid } from './components/WeekGrid'
 import { ThemeSwitch } from './components/ThemeSwitch'
-import { generate, SORTS, type SortKey } from './lib/schedule'
+import { findClashes, generate, SORTS, type SortKey } from './lib/schedule'
 import { buildIndex } from './lib/search'
-import { defaults, fromHash, load, save, toHash, type Saved } from './lib/storage'
-import { semesterName } from './lib/time'
+import { CLASH_MODES, clashOptions, defaults, fromHash, load, save, toHash, type ClashMode, type Saved } from './lib/storage'
+import { DAYS, semesterName, slotEnd, slotStart } from './lib/time'
 
 const DATA = `${import.meta.env.BASE_URL}data/`
 const LIMIT = 20000
@@ -73,11 +73,12 @@ export default function App() {
   const excluded = useMemo(() => new Set(st.excluded), [st.excluded])
 
   const result = useMemo(() => {
-    const r = generate(chosen.map((course) => ({ course, excluded })), { spareBusy: st.spareBusy, blocked: st.blocked, limit: LIMIT })
+    const r = generate(chosen.map((course) => ({ course, excluded })), { ...clashOptions(st.clashes), blocked: st.blocked, limit: LIMIT })
     const cmp = SORTS[st.sort].cmp
-    r.schedules.sort((a, b) => cmp(a.stats, b.stats))
+    // fewer clashes always come first
+    r.schedules.sort((a, b) => a.clash - b.clash || cmp(a.stats, b.stats))
     return r
-  }, [chosen, excluded, st.spareBusy, st.blocked, st.sort])
+  }, [chosen, excluded, st.clashes, st.blocked, st.sort])
 
   // the shown index resets whenever a new result is computed
   const idx = view.of === result ? view.i : 0
@@ -99,6 +100,7 @@ export default function App() {
   }, [go])
 
   const colorOf = useCallback((code: string) => st.codes.indexOf(code), [st.codes])
+  const clashes = useMemo(() => (current ? findClashes(current) : []), [current])
   const shown = useMemo(() => new Map(current?.groups.map((g) => [g.course.code, g.sections.map((s) => s.id)]) ?? []), [current])
   const noHours = chosen.filter((c) => c.sections.every((s) => !s.sessions.length)).map((c) => c.code)
 
@@ -177,10 +179,15 @@ export default function App() {
             >
               {(Object.keys(SORTS) as SortKey[]).map((k) => <option key={k} value={k}>{SORTS[k].label}</option>)}
             </select>
-            <label className="flex items-center gap-1.5 text-stone-600 dark:text-stone-300" title="Spare hours are optional slots some courses reserve">
-              <input type="checkbox" checked={!st.spareBusy} onChange={() => update((s) => ({ ...s, spareBusy: !s.spareBusy }))} className="accent-stone-700" />
-              Allow clashes on spare hours
-            </label>
+            <select
+              value={st.clashes}
+              onChange={(e) => update((s) => ({ ...s, clashes: e.target.value as ClashMode }))}
+              className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 dark:border-stone-700 dark:bg-stone-900"
+              aria-label="Allowed clashes"
+              title="Spare hours are optional slots some courses reserve. Once any clash is allowed, spare-hour clashes don't count toward the limit."
+            >
+              {CLASH_MODES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+            </select>
             <div className="ml-auto flex gap-2">
               {st.blocked.some(Boolean) && (
                 <Btn onClick={() => update((s) => ({ ...s, blocked: defaults().blocked }))}>Clear blocked</Btn>
@@ -197,8 +204,11 @@ export default function App() {
           {current && (
             <p className="text-xs text-stone-500 tabular-nums">
               {current.stats.days} {current.stats.days === 1 ? 'day' : 'days'} on campus · {current.stats.gaps} empty {current.stats.gaps === 1 ? 'hour' : 'hours'} between classes
+              {current.clash > 0 && <span className="font-semibold text-red-600 dark:text-red-400"> · {current.clash} clashing {current.clash === 1 ? 'hour' : 'hours'}</span>}
             </p>
           )}
+
+          {clashes.length > 0 && <ClashList clashes={clashes} />}
 
           <div className="rounded-xl border border-stone-200 bg-white p-2 shadow-sm dark:border-stone-800 dark:bg-stone-900">
             <WeekGrid
@@ -229,13 +239,42 @@ export default function App() {
 function Status({ total, truncated, impossible, noHours, hasCourses }: { total: number; truncated: boolean; impossible: string[]; noHours: string[]; hasCourses: boolean }) {
   const msgs: string[] = []
   if (impossible.length) msgs.push(`${impossible.join(', ')}: no section left. Re-enable sections or unblock hours.`)
-  else if (hasCourses && !total) msgs.push('These courses always clash. Try enabling more sections, unblocking hours, or allowing spare-hour clashes.')
+  else if (hasCourses && !total) msgs.push('These courses always clash. Try enabling more sections, unblocking hours, or allowing clashes.')
   if (truncated) msgs.push(`Showing the best of the first ${total.toLocaleString()} schedules. Remove sections to narrow it down.`)
   if (noHours.length) msgs.push(`${noHours.join(', ')}: hours not announced on STARS yet, so not shown on the grid.`)
   if (!msgs.length) return null
   return (
     <div className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
       {msgs.map((m) => <p key={m}>{m}</p>)}
+    </div>
+  )
+}
+
+function ClashList({ clashes }: { clashes: ReturnType<typeof findClashes> }) {
+  // one line per set of courses, listing every hour they share
+  const byCourses = new Map<string, { hours: string[]; spare: boolean }>()
+  for (const c of clashes) {
+    const key = c.codes.join(' × ')
+    const e = byCourses.get(key) ?? { hours: [], spare: true }
+    e.hours.push(`${DAYS[c.day]} ${slotStart(c.slot)} - ${slotEnd(c.slot)}${c.spare ? ' (spare)' : ''}`)
+    e.spare &&= c.spare
+    byCourses.set(key, e)
+  }
+  const allSpare = clashes.every((c) => c.spare)
+  return (
+    <div
+      className={`space-y-0.5 rounded-lg border px-3 py-2 text-sm ${
+        allSpare
+          ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100'
+          : 'border-red-300 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-100'
+      }`}
+    >
+      <p className="font-semibold">{allSpare ? 'Clashes on spare hours' : 'Clashes in this schedule'}</p>
+      {[...byCourses].map(([codes, e]) => (
+        <p key={codes}>
+          <span className="font-medium">{codes}</span>: {e.hours.join(', ')}
+        </p>
+      ))}
     </div>
   )
 }

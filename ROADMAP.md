@@ -254,6 +254,7 @@ Write a line here each time you finish something. It keeps momentum.
 - [x] 2026-12-13: Grid redesign: STARS-style "Hours" column (08:30 - 09:20), one block per class hour, "Spare" label
 - [x] 2026-12-13: Lecturer filter in the section panel (chips, search, All/None/Only these)
 - [x] 2026-12-13: Theme switch (Auto/Light/Dark), remembered per browser
+- [x] 2026-12-16: Clash setting (none / spare only / up to 1-3 hours / any) replaces the spare-hour checkbox; clashing courses share a grid cell with a red outline (amber for spare) and are listed above the grid
 
 ### Next up
 - [ ] .ics and PNG export

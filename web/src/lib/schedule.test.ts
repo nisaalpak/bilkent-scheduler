@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Course, Section, Session } from '../types'
-import { computeStats, emptyMask, generate, type Options, type Pick } from './schedule'
+import { computeStats, emptyMask, findClashes, generate, type Options, type Pick } from './schedule'
 import { buildIndex, searchCourses } from './search'
 import { shortInstructors } from './format'
 
@@ -8,7 +8,7 @@ const ses = (day: Session['day'], start: number, end = start, spare = false): Se
 const sec = (id: string, sessions: Session[]): Section => ({ id, number: 1, instructors: [], quota: null, available: null, sessions })
 const course = (code: string, sections: Section[]): Course => ({ code, title: code, credits: 3, ects: 6, sections })
 const pick = (c: Course, excluded: string[] = []): Pick => ({ course: c, excluded: new Set(excluded) })
-const opts = (o: Partial<Options> = {}): Options => ({ spareBusy: true, blocked: emptyMask(), limit: 1000, ...o })
+const opts = (o: Partial<Options> = {}): Options => ({ spareBusy: true, maxClash: 0, blocked: emptyMask(), limit: 1000, ...o })
 
 const A = course('A 1', [sec('A-1', [ses('Mon', 0, 1)]), sec('A-2', [ses('Tue', 0, 1)])])
 const B = course('B 1', [sec('B-1', [ses('Mon', 1)]), sec('B-2', [ses('Wed', 3)])])
@@ -50,6 +50,26 @@ describe('generate', () => {
     expect(generate([pick(X), pick(Y)], opts({ spareBusy: false })).schedules).toHaveLength(1)
   })
 
+  it('allows clashes up to the limit, fewest first', () => {
+    // A-1 (Mon 0-1) with B-1 (Mon 1) clashes for one hour
+    expect(generate([pick(A), pick(B)], opts({ spareBusy: false, maxClash: 1 })).schedules.map((s) => s.clash)).toEqual([0, 0, 0, 1])
+    const X = course('X', [sec('X-1', [ses('Mon', 0, 2)])])
+    const Y = course('Y', [sec('Y-1', [ses('Mon', 0, 1)])])
+    expect(generate([pick(X), pick(Y)], opts({ spareBusy: false, maxClash: 1 })).schedules).toHaveLength(0)
+    expect(generate([pick(X), pick(Y)], opts({ spareBusy: false, maxClash: Infinity })).schedules[0].clash).toBe(2)
+  })
+
+  it('spare-hour clashes are free but still reported', () => {
+    const X = course('X', [sec('X-1', [ses('Mon', 0, 0, true), ses('Tue', 3)])])
+    const Y = course('Y', [sec('Y-1', [ses('Mon', 0), ses('Tue', 3)])])
+    const r = generate([pick(X), pick(Y)], opts({ spareBusy: false, maxClash: 1 }))
+    expect(r.schedules[0].clash).toBe(1) // Tue only
+    expect(findClashes(r.schedules[0])).toEqual([
+      { day: 0, slot: 0, codes: ['X', 'Y'], spare: true },
+      { day: 1, slot: 3, codes: ['X', 'Y'], spare: false },
+    ])
+  })
+
   it('groups sections with identical times', () => {
     const C = course('C', [sec('C-1', [ses('Thu', 2)]), sec('C-2', [ses('Thu', 2)]), sec('C-3', [ses('Fri', 2)])])
     const r = generate([pick(C)], opts())
@@ -65,6 +85,10 @@ describe('generate', () => {
     const r = generate(big.map((c) => pick(c)), opts({ limit: 5000 }))
     expect(performance.now() - t).toBeLessThan(2000)
     expect(r.schedules.length).toBeLessThanOrEqual(5000)
+    const t2 = performance.now()
+    const any = generate(big.map((c) => pick(c)), opts({ spareBusy: false, maxClash: Infinity, limit: 20000 }))
+    expect(performance.now() - t2).toBeLessThan(3000)
+    expect(any.schedules.length).toBeGreaterThan(0)
   })
 })
 
