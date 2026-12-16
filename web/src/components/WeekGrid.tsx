@@ -110,7 +110,7 @@ export function WeekGrid({ schedule, colorOf, blocked, onToggleCell, onToggleDay
           return (
             <div
               key={key}
-              className={`z-10 m-px flex min-w-0 gap-px ${clash ? `rounded-md ring-2 ${hardClash ? 'ring-pink-500' : 'ring-pink-300 dark:ring-pink-400/60'}` : ''}`}
+              className={`z-10 m-px flex min-w-0 gap-px ${clash ? `rounded-md ring-2 ${hardClash ? 'ring-red-500' : 'ring-amber-400'}` : ''}`}
               style={{ gridColumn: col(d), gridRow: slot + 2 }}
             >
               {blocks.map((b) => (
