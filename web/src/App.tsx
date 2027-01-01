@@ -5,6 +5,7 @@ import { CourseSearch } from './components/CourseSearch'
 import { WeekGrid } from './components/WeekGrid'
 import { ThemeSwitch } from './components/ThemeSwitch'
 import { findClashes, generate, SORTS, type SortKey } from './lib/schedule'
+import { savePng } from './lib/png'
 import { buildIndex } from './lib/search'
 import { CLASH_MODES, clashOptions, defaults, fromHash, load, save, toHash, type ClashMode, type Saved } from './lib/storage'
 import { DAYS, semesterName, slotEnd, slotStart } from './lib/time'
@@ -117,6 +118,16 @@ export default function App() {
     }
   }
 
+  const exportPng = async () => {
+    if (!current || !sem) return
+    try {
+      await savePng(current, colorOf, sem)
+      flash('PNG saved')
+    } catch {
+      flash('Could not create the PNG')
+    }
+  }
+
   const toggleBit = (s: Saved, d: number, bits: number) => {
     const blocked = s.blocked.slice()
     blocked[d] ^= bits
@@ -129,7 +140,7 @@ export default function App() {
   return (
     <div className="mx-auto flex min-h-screen max-w-7xl flex-col px-4 py-4 sm:px-6">
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-bold tracking-tight">Bilkent Scheduler</h1>
+        <h1 className="text-lg font-bold tracking-tight">Bilkent Planner</h1>
         <div className="flex flex-wrap items-center gap-3">
         <ThemeSwitch />
         <label className="flex items-center gap-2 text-sm">
@@ -188,13 +199,14 @@ export default function App() {
             >
               {CLASH_MODES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
             </select>
-            <div className="ml-auto flex gap-2">
+            <div className="ml-auto flex flex-wrap gap-2">
               {st.blocked.some(Boolean) && (
                 <Btn onClick={() => update((s) => ({ ...s, blocked: defaults().blocked }))}>Clear blocked</Btn>
               )}
               {current && (
                 <Btn onClick={() => copy(current.groups.map((g) => g.sections.map((x) => x.id).join(' / ')).join('\n'), 'Sections copied')}>Copy sections</Btn>
               )}
+              {current && <Btn onClick={exportPng}>Save PNG</Btn>}
               <Btn onClick={() => copy(location.origin + location.pathname + toHash(sem, st), 'Link copied')} disabled={!st.codes.length}>Share link</Btn>
             </div>
           </div>

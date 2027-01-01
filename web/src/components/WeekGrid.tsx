@@ -1,7 +1,6 @@
 import type { Mask, Schedule } from '../lib/schedule'
-import { colorAt } from '../lib/colors'
-import { instructorsOf, kindLabel, sectionNo, sectionNums, shortInstructors } from '../lib/format'
-import { DAYS, DAY_INDEX, SLOTS, slotEnd, slotStart } from '../lib/time'
+import { buildCells } from '../lib/cells'
+import { DAYS, SLOTS, slotEnd, slotStart } from '../lib/time'
 
 interface Props {
   schedule: Schedule | null
@@ -9,16 +8,6 @@ interface Props {
   blocked: Mask
   onToggleCell: (day: number, slot: number) => void
   onToggleDay: (day: number) => void
-}
-
-interface Block {
-  key: string
-  code: string
-  spare: boolean
-  color: string
-  line: string
-  lecturers: string
-  title: string
 }
 
 const ROW = '3.75rem' // one 50-minute class hour + 10-minute break
@@ -29,35 +18,7 @@ export function WeekGrid({ schedule, colorOf, blocked, onToggleCell, onToggleDay
   const col = (d: number) => days.indexOf(d) + 2
   const cols = `6.5rem repeat(${days.length}, minmax(0, 1fr))`
 
-  // one block per class hour (a 4-hour lab shows as 4 stacked blocks); clashing courses share a cell
-  const cells = new Map<number, Block[]>()
-  for (const g of schedule?.groups ?? []) {
-    const sec = g.sections[0]
-    const color = colorAt(colorOf(g.course.code)).block
-    const nums = sectionNums(g.sections.map((x) => x.id))
-    const allNums = g.sections.map((x) => Number(sectionNo(x.id))).join('/')
-    const lecturers = instructorsOf(g.sections)
-    sec.sessions.forEach((ses, k) => {
-      const d = DAY_INDEX[ses.day]
-      if (!days.includes(d)) return
-      const kind = kindLabel(ses.kind)
-      for (let slot = ses.start; slot <= ses.end; slot++) {
-        const key = d * SLOTS + slot
-        const list = cells.get(key) ?? []
-        if (list.some((b) => b.code === g.course.code)) continue
-        list.push({
-          key: `${sec.id}-${k}-${slot}`,
-          code: g.course.code,
-          spare: !!ses.spare,
-          color,
-          line: `Sec ${nums}${kind ? ` · ${kind}` : ''}${ses.spare ? ' · Spare' : ''}`,
-          lecturers: shortInstructors(lecturers),
-          title: `${g.course.code} – ${g.course.title}\nSection ${allNums}\n${lecturers.join(', ') || 'Instructor TBA'}\n${ses.day} ${slotStart(slot)}–${slotEnd(slot)}${ses.spare ? '\nSpare hour' : ''}`,
-        })
-        cells.set(key, list)
-      }
-    })
-  }
+  const cells = buildCells(schedule, colorOf)
 
   return (
     <div className="overflow-x-auto">

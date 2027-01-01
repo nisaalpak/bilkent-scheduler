@@ -1,4 +1,4 @@
-# Bilkent Scheduler — Roadmap
+# Bilkent Planner — Roadmap
 
 A web app where Bilkent students pick the courses they want to take, and the app
 generates every conflict-free weekly schedule from the real section data. The
@@ -255,8 +255,9 @@ Write a line here each time you finish something. It keeps momentum.
 - [x] 2026-12-13: Lecturer filter in the section panel (chips, search, All/None/Only these)
 - [x] 2026-12-13: Theme switch (Auto/Light/Dark), remembered per browser
 - [x] 2026-12-16: Clash setting (none / spare only / up to 1-3 hours / any) replaces the spare-hour checkbox; clashing courses share a grid cell with a red outline (amber for spare) and are listed above the grid
+- [x] 2027-01-01: Renamed to Bilkent Planner (site address and repo unchanged); "Save PNG" button
 
 ### Next up
-- [ ] .ics and PNG export
+- [ ] .ics export
 - [ ] Rooms: STARS' schedule grid has no rooms; find another source or leave them out
 - [ ] Phase 8: curriculum view and prerequisites

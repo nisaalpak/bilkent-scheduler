@@ -1,4 +1,4 @@
-# Bilkent Scheduler
+# Bilkent Planner
 
 Pick your Bilkent courses and see every weekly schedule where no two sections clash.
 The app is unofficial, so always confirm on STARS before registering.
@@ -47,4 +47,5 @@ runs the tests, and deploys `web/dist` to GitHub Pages. To turn it on, go to the
 - `web/src/lib/schedule.ts`: masks, backtracking generator, stats and sorting
 - `web/src/lib/search.ts`: accent-insensitive course search
 - `web/src/lib/storage.ts`: saves your picks in `localStorage` and builds share links
+- `web/src/lib/cells.ts`, `png.ts`: what goes in each grid cell, and the PNG export
 - `web/src/components/`: search box, course list and week grid

@@ -1,9 +1,12 @@
-# Bilkent Scheduler: notes for Claude
+# Bilkent Planner: notes for Claude
 
 Course schedule planner for Bilkent University. It is live at https://nisaalpak.github.io/bilkent-scheduler/
 and the repo is https://github.com/nisaalpak/bilkent-scheduler (public, branch `main`).
 Every push to `main` deploys the site through GitHub Actions. The owner shares the URL with friends,
 so whatever goes to `main` is live for them within a couple of minutes.
+
+Renamed from "Bilkent Scheduler" on 2027-01-01 because other apps use that name. The URL, the repo name and
+the `bilkent-scheduler:` localStorage keys deliberately keep the old name: changing them breaks links and saved picks.
 
 ## Working with the owner
 - They want me to work autonomously and pick the most efficient approach. Only ask when something is truly blocked.
@@ -24,6 +27,7 @@ so whatever goes to `main` is live for them within a couple of minutes.
   - `src/lib/{time,format,search,storage,theme,colors}.ts`: helpers.
     - storage: localStorage key `bilkent-scheduler:v1:<sem>` and the share-link hash.
     - theme: key `bilkent-scheduler:theme`, values auto/light/dark.
+  - `src/lib/cells.ts`: the blocks in each grid cell, shared by WeekGrid and `src/lib/png.ts` (PNG export on a plain canvas, always light).
   - `src/components/`: CourseSearch, CourseList, SectionPanel (lecturer filter), WeekGrid, ThemeSwitch.
   - `src/App.tsx`: state, toolbar, status messages.
 
