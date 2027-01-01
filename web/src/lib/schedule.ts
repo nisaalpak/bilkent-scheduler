@@ -148,8 +148,15 @@ export function generate(picks: Pick[], opts: Options): Result {
   return { schedules, truncated, impossible }
 }
 
-/** Courses of a schedule whose picked section has no hours on STARS yet. Its real hours may still clash. */
-export const withoutHours = (s: Schedule): string[] => s.groups.filter((g) => !g.sections[0].sessions.length).map((g) => g.course.code)
+/** Parts of a schedule whose picked sections have no hours on STARS yet. Their real hours may still clash. */
+export const withoutHours = (s: Schedule): Group[] => s.groups.filter((g) => !g.sections[0].sessions.length)
+
+/** Enabled sections without announced hours, if the course also has enabled sections with known hours (else empty). */
+export function unknownSections(p: Pick): string[] {
+  const on = p.course.sections.filter((s) => !p.excluded.has(s.id))
+  const unknown = on.filter((s) => !s.sessions.length)
+  return unknown.length < on.length ? unknown.map((s) => s.id) : []
+}
 
 export interface Clash {
   day: number

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Course, Section, Session } from '../types'
-import { computeStats, emptyMask, findClashes, generate, type Options, type Pick } from './schedule'
+import { computeStats, emptyMask, findClashes, generate, unknownSections, type Options, type Pick } from './schedule'
 import { buildIndex, searchCourses } from './search'
 import { shortInstructors } from './format'
 import { defaults, fromHash, toHash } from './storage'
@@ -76,6 +76,12 @@ describe('generate', () => {
     expect(generate([pick(c)], opts()).schedules).toHaveLength(2)
   })
 
+  it('finds sections without hours only when others have hours', () => {
+    const c = course('C 1', [sec('C-1', []), sec('C-2', [ses('Mon', 0)])])
+    expect(unknownSections(pick(c))).toEqual(['C-1'])
+    expect(unknownSections(pick(c, ['C-2']))).toEqual([])
+  })
+
   it('groups sections with identical times', () => {
     const C = course('C', [sec('C-1', [ses('Thu', 2)]), sec('C-2', [ses('Thu', 2)]), sec('C-3', [ses('Fri', 2)])])
     const r = generate([pick(C)], opts())
@@ -126,7 +132,7 @@ describe('shortInstructors', () => {
 
 describe('share link', () => {
   it('carries the whole plan', () => {
-    const plan = { ...defaults(), codes: ['CS 102', 'MATH 102'], excluded: ['CS 102-001'], blocked: [1, 0, 0, 0, 8, 0, 0], sort: 'gaps' as const, clashes: 'any' as const }
+    const plan = { ...defaults(), codes: ['CS 102', 'MATH 102'], excluded: ['CS 102-001'], blocked: [1, 0, 0, 0, 8, 0, 0], sort: 'gaps' as const, clashes: 'any' as const, unknownHours: true }
     expect(fromHash(toHash('20262', plan))).toEqual({ sem: '20262', saved: plan })
   })
   it('ignores broken values and repeated courses', () => {

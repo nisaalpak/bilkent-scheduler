@@ -41,7 +41,8 @@ the `bilkent-scheduler:` localStorage keys deliberately keep the old name: chang
   Clashing courses sit side by side in one cell, outlined red (amber if only a spare hour overlaps), and are listed above the grid.
 - Semester codes are YYYYT, where T is 1 (Fall), 2 (Spring) or 3 (Summer). The scraper keeps the semester STARS marks as current plus any newer one.
 - STARS gives no room information. Hours for upcoming semesters fill in over time, and the UI says when they are missing.
-- Some courses (HUM 112) have hours for only part of their sections. Schedules using a section without hours sort after the others and show a warning.
+- Some courses (HUM 112) have hours for only part of their sections. Sections without hours are left out by default
+  while other enabled sections have hours; a checkbox (`unknownHours`) includes them, sorted last and with a warning.
 - The scraper keeps the old data when STARS returns nothing or under half of the previous courses.
 - Data cache-busting: `semesters.json` is fetched with no-cache, and `courses.json` with `?v=<scrapedAt>`.
 - Dark mode uses a `data-theme` attribute on `<html>`, set before first paint by an inline script in `index.html`.

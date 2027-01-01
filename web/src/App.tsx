@@ -4,7 +4,8 @@ import { CourseList } from './components/CourseList'
 import { CourseSearch } from './components/CourseSearch'
 import { WeekGrid } from './components/WeekGrid'
 import { ThemeSwitch } from './components/ThemeSwitch'
-import { findClashes, generate, SORTS, withoutHours, type SortKey } from './lib/schedule'
+import { findClashes, generate, SORTS, unknownSections, withoutHours, type Group, type SortKey } from './lib/schedule'
+import { sectionNums } from './lib/format'
 import { savePng } from './lib/png'
 import { buildIndex } from './lib/search'
 import { CLASH_MODES, clashOptions, closeShared, defaults, fromHash, hasOwn, load, openShared, save, toHash, type ClashMode, type Saved } from './lib/storage'
@@ -90,14 +91,21 @@ export default function App() {
   const chosen = useMemo(() => st.codes.map((c) => byCode.get(c)).filter((c): c is Course => !!c), [st.codes, byCode])
   const excluded = useMemo(() => new Set(st.excluded), [st.excluded])
 
+  // sections without hours look like free time, so they stay out unless asked for or nothing else is left
+  const unknown = useMemo(
+    () => chosen.map((course) => ({ code: course.code, ids: unknownSections({ course, excluded }) })).filter((u) => u.ids.length),
+    [chosen, excluded],
+  )
+
   const result = useMemo(() => {
-    const r = generate(chosen.map((course) => ({ course, excluded })), { ...clashOptions(st.clashes), blocked: st.blocked, limit: LIMIT })
+    const skip = st.unknownHours ? excluded : new Set([...excluded, ...unknown.flatMap((u) => u.ids)])
+    const r = generate(chosen.map((course) => ({ course, excluded: skip })), { ...clashOptions(st.clashes), blocked: st.blocked, limit: LIMIT })
     const cmp = SORTS[st.sort].cmp
     // fewer clashes always come first. A section without announced hours looks like free time, so those go after real ones.
-    const unknown = new Map(r.schedules.map((s) => [s, withoutHours(s).length]))
-    r.schedules.sort((a, b) => a.clash - b.clash || unknown.get(a)! - unknown.get(b)! || cmp(a.stats, b.stats))
+    const missing = new Map(r.schedules.map((s) => [s, withoutHours(s).length]))
+    r.schedules.sort((a, b) => a.clash - b.clash || missing.get(a)! - missing.get(b)! || cmp(a.stats, b.stats))
     return r
-  }, [chosen, excluded, st.clashes, st.blocked, st.sort])
+  }, [chosen, excluded, unknown, st.unknownHours, st.clashes, st.blocked, st.sort])
 
   // the shown index resets whenever a new result is computed
   const idx = view.of === result ? view.i : 0
@@ -246,7 +254,17 @@ export default function App() {
             </div>
           )}
 
-          <Status total={total} truncated={result.truncated} impossible={result.impossible} noHours={noHours} hasCourses={!!chosen.length} />
+          <Status total={total} truncated={result.truncated} impossible={result.impossible} noHours={noHours} known={new Set(unknown.map((u) => u.code))} skipped={!st.unknownHours && unknown.length > 0} hasCourses={!!chosen.length} />
+
+          {unknown.length > 0 && (
+            <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-stone-600 dark:text-stone-300">
+              <input type="checkbox" checked={st.unknownHours} onChange={(e) => update((s) => ({ ...s, unknownHours: e.target.checked }))} className="accent-stone-700" />
+              <span>
+                Include sections without hours on STARS{' '}
+                <span className="text-stone-500">({unknown.map((u) => `${u.code}: ${u.ids.length} ${u.ids.length === 1 ? 'section' : 'sections'}`).join(', ')})</span>
+              </span>
+            </label>
+          )}
 
           {current && (
             <p className="text-xs text-stone-500 tabular-nums">
@@ -283,12 +301,28 @@ export default function App() {
   )
 }
 
-function Status({ total, truncated, impossible, noHours, hasCourses }: { total: number; truncated: boolean; impossible: string[]; noHours: string[]; hasCourses: boolean }) {
+interface StatusProps {
+  total: number
+  truncated: boolean
+  impossible: string[]
+  noHours: Group[]
+  /** courses that also have sections with known hours */
+  known: Set<string>
+  /** some sections were left out because they have no hours */
+  skipped: boolean
+  hasCourses: boolean
+}
+
+function Status({ total, truncated, impossible, noHours, known, skipped, hasCourses }: StatusProps) {
   const msgs: string[] = []
   if (impossible.length) msgs.push(`${impossible.join(', ')}: no section left. Re-enable sections or unblock hours.`)
   else if (hasCourses && !total) msgs.push('These courses always clash. Try enabling more sections, unblocking hours, or allowing clashes.')
   if (truncated) msgs.push(`Showing the best of the first ${total.toLocaleString()} schedules. Remove sections to narrow it down.`)
-  if (noHours.length) msgs.push(`${noHours.join(', ')}: hours not announced on STARS yet, so not shown on the grid. They may clash once announced.`)
+  if (hasCourses && !total && skipped) msgs.push('Sections without hours are left out. You can include them below, but they may clash once announced.')
+  const all = noHours.filter((g) => !known.has(g.course.code)).map((g) => g.course.code)
+  if (all.length) msgs.push(`${all.join(', ')}: hours not announced on STARS yet, so not shown on the grid. They may clash once announced.`)
+  for (const g of noHours.filter((x) => known.has(x.course.code)))
+    msgs.push(`This option uses ${g.course.code} sections whose hours are not on STARS yet (Sec ${sectionNums(g.sections.map((s) => s.id))}). Other ${g.course.code} sections have known hours.`)
   if (!msgs.length) return null
   return (
     <div className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">

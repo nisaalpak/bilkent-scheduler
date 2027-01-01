@@ -19,7 +19,7 @@ export function drawSchedule(schedule: Schedule, colorOf: (code: string) => numb
   const days = DAYS.map((_, i) => i).filter((d) => d < 5 || schedule.mask[d])
   const rows = Math.max(LAST_SLOT, ...[...cells.keys()].map((k) => k % SLOTS)) + 1
   // without this line the picture would silently miss courses
-  const missing = withoutHours(schedule)
+  const missing = withoutHours(schedule).map((g) => g.course.code)
 
   const gridW = HOURS + COL * days.length
   const gridH = HEAD + ROW * rows

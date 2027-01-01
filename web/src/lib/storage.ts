@@ -6,6 +6,8 @@ export interface Saved {
   blocked: number[]
   sort: SortKey
   clashes: ClashMode
+  /** also use sections without announced hours when a course has sections with known hours */
+  unknownHours: boolean
 }
 
 /** How much overlap between courses is allowed. Spare-hour overlaps are free in every mode but 'none'. */
@@ -27,7 +29,7 @@ export function clashOptions(mode: ClashMode): { spareBusy: boolean; maxClash: n
   return { spareBusy: false, maxClash: mode === 'any' ? Infinity : Number(mode) }
 }
 
-export const defaults = (): Saved => ({ codes: [], excluded: [], blocked: [0, 0, 0, 0, 0, 0, 0], sort: 'balanced', clashes: 'none' })
+export const defaults = (): Saved => ({ codes: [], excluded: [], blocked: [0, 0, 0, 0, 0, 0, 0], sort: 'balanced', clashes: 'none', unknownHours: false })
 
 const isClashMode = (v: unknown): v is ClashMode => CLASH_MODES.some(([k]) => k === v)
 const isSort = (v: unknown): v is SortKey => typeof v === 'string' && Object.hasOwn(SORTS, v)
@@ -89,13 +91,14 @@ export function closeShared(sem: string, restore: boolean) {
   } catch { /* storage unavailable */ }
 }
 
-/** Share link: #sem=20262&c=CS 102,MATH 102&x=CS 102-001&b=0.3.0.0.0.0.0&k=spare&o=gaps */
+/** Share link: #sem=20262&c=CS 102,MATH 102&x=CS 102-001&b=0.3.0.0.0.0.0&k=spare&o=gaps&h=1 */
 export function toHash(sem: string, s: Saved): string {
   const p = new URLSearchParams({ sem, c: s.codes.join(',') })
   if (s.excluded.length) p.set('x', s.excluded.join(','))
   if (s.blocked.some(Boolean)) p.set('b', s.blocked.join('.'))
   if (s.clashes !== 'none') p.set('k', s.clashes)
   if (s.sort !== 'balanced') p.set('o', s.sort)
+  if (s.unknownHours) p.set('h', '1')
   return '#' + p.toString()
 }
 
@@ -115,6 +118,7 @@ export function fromHash(hash: string): { sem: string; saved: Partial<Saved> } |
       ...(b?.length === 7 && b.every(Number.isInteger) ? { blocked: b } : {}),
       ...(isClashMode(k) ? { clashes: k } : {}),
       ...(isSort(o) ? { sort: o } : {}),
+      ...(p.get('h') === '1' ? { unknownHours: true } : {}),
     },
   }
 }
