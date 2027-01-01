@@ -256,6 +256,7 @@ Write a line here each time you finish something. It keeps momentum.
 - [x] 2026-12-13: Theme switch (Auto/Light/Dark), remembered per browser
 - [x] 2026-12-16: Clash setting (none / spare only / up to 1-3 hours / any) replaces the spare-hour checkbox; clashing courses share a grid cell with a red outline (amber for spare) and are listed above the grid
 - [x] 2027-01-01: Renamed to Bilkent Planner (site address and repo unchanged); "Save PNG" button
+- [x] 2027-01-01: Bug check before sharing widely: share links no longer replace the visitor's own plan, no duplicate courses, warnings for missing hours, scraper guard
 
 ### Next up
 - [ ] .ics export

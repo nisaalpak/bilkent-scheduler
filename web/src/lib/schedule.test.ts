@@ -3,6 +3,7 @@ import type { Course, Section, Session } from '../types'
 import { computeStats, emptyMask, findClashes, generate, type Options, type Pick } from './schedule'
 import { buildIndex, searchCourses } from './search'
 import { shortInstructors } from './format'
+import { defaults, fromHash, toHash } from './storage'
 
 const ses = (day: Session['day'], start: number, end = start, spare = false): Session => ({ day, start, end, kind: 'lecture', spare })
 const sec = (id: string, sessions: Session[]): Section => ({ id, number: 1, instructors: [], quota: null, available: null, sessions })
@@ -70,6 +71,11 @@ describe('generate', () => {
     ])
   })
 
+  it('keeps sections apart when the same hour is spare in only one of them', () => {
+    const c = course('C 1', [sec('C-1', [ses('Mon', 0), ses('Mon', 1, 1, true)]), sec('C-2', [ses('Mon', 0, 0, true), ses('Mon', 1)])])
+    expect(generate([pick(c)], opts()).schedules).toHaveLength(2)
+  })
+
   it('groups sections with identical times', () => {
     const C = course('C', [sec('C-1', [ses('Thu', 2)]), sec('C-2', [ses('Thu', 2)]), sec('C-3', [ses('Fri', 2)])])
     const r = generate([pick(C)], opts())
@@ -116,4 +122,14 @@ describe('shortInstructors', () => {
   it('abbreviates given names', () => expect(shortInstructors(['Hakkı Turgay Kaptanoğlu'])).toBe('H. T. Kaptanoğlu'))
   it('counts extra lecturers', () => expect(shortInstructors(['Aynur Dayanık', 'Fazlı Can'])).toBe('A. Dayanık +1'))
   it('handles missing names', () => expect(shortInstructors([])).toBe('TBA'))
+})
+
+describe('share link', () => {
+  it('carries the whole plan', () => {
+    const plan = { ...defaults(), codes: ['CS 102', 'MATH 102'], excluded: ['CS 102-001'], blocked: [1, 0, 0, 0, 8, 0, 0], sort: 'gaps' as const, clashes: 'any' as const }
+    expect(fromHash(toHash('20262', plan))).toEqual({ sem: '20262', saved: plan })
+  })
+  it('ignores broken values and repeated courses', () => {
+    expect(fromHash('#sem=20262&c=CS 102,CS 102&b=1.x&k=zzz&o=zzz')?.saved).toEqual({ codes: ['CS 102'], excluded: [] })
+  })
 })

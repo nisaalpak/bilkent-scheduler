@@ -212,6 +212,13 @@ def scrape(sem: str, a: argparse.Namespace) -> None:
     if m := garbled.search(dump):
         sys.exit(f"garbled text in output near: {dump[max(0, m.start() - 40):m.end() + 20]!r}")
     out_dir = OUT / sem
+    # safety net: an empty or half-loaded STARS page must not replace good data
+    old_file = out_dir / "courses.json"
+    if not a.depts:
+        old = len(json.loads(old_file.read_text(encoding="utf-8"))["courses"]) if old_file.exists() else 0
+        if not courses or len(courses) < old / 2:
+            print(f"WARNING {sem}: only {len(courses)} courses (had {old}), keeping the old data", file=sys.stderr)
+            return
     out_dir.mkdir(parents=True, exist_ok=True)
     meta = {"semester": sem, "scrapedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "courses": len(courses), "sections": sum(len(c["sections"]) for c in courses)}

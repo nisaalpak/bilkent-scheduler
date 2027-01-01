@@ -1,5 +1,5 @@
 import { buildCells } from './cells'
-import type { Schedule } from './schedule'
+import { withoutHours, type Schedule } from './schedule'
 import { DAYS, SLOTS, semesterName, slotEnd, slotStart } from './time'
 
 const SCALE = 2 // sharp on phones and in print
@@ -19,7 +19,7 @@ export function drawSchedule(schedule: Schedule, colorOf: (code: string) => numb
   const days = DAYS.map((_, i) => i).filter((d) => d < 5 || schedule.mask[d])
   const rows = Math.max(LAST_SLOT, ...[...cells.keys()].map((k) => k % SLOTS)) + 1
   // without this line the picture would silently miss courses
-  const missing = schedule.groups.filter((g) => !g.sections[0].sessions.length).map((g) => g.course.code)
+  const missing = withoutHours(schedule)
 
   const gridW = HOURS + COL * days.length
   const gridH = HEAD + ROW * rows

@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Course, SemesterData, SemesterMeta } from './types'
 import { CourseList } from './components/CourseList'
 import { CourseSearch } from './components/CourseSearch'
 import { WeekGrid } from './components/WeekGrid'
 import { ThemeSwitch } from './components/ThemeSwitch'
-import { findClashes, generate, SORTS, type SortKey } from './lib/schedule'
+import { findClashes, generate, SORTS, withoutHours, type SortKey } from './lib/schedule'
 import { savePng } from './lib/png'
 import { buildIndex } from './lib/search'
-import { CLASH_MODES, clashOptions, defaults, fromHash, load, save, toHash, type ClashMode, type Saved } from './lib/storage'
+import { CLASH_MODES, clashOptions, closeShared, defaults, fromHash, hasOwn, load, openShared, save, toHash, type ClashMode, type Saved } from './lib/storage'
 import { DAYS, semesterName, slotEnd, slotStart } from './lib/time'
 
 const DATA = `${import.meta.env.BASE_URL}data/`
@@ -24,6 +24,8 @@ export default function App() {
   const [st, setSt] = useState<Saved>(defaults())
   const [view, setView] = useState<{ of: unknown; i: number }>({ of: null, i: 0 })
   const [toast, setToast] = useState<string | null>(null)
+  const toastTimer = useRef(0)
+  const [viewingShared, setViewingShared] = useState(false)
 
   // 1. semester list (+ shared link)
   useEffect(() => {
@@ -33,7 +35,7 @@ export default function App() {
         setSemesters(list)
         const shared = SHARED
         if (shared && list.some((m) => m.semester === shared.sem)) {
-          save(shared.sem, { ...load(shared.sem), ...shared.saved })
+          openShared(shared.sem, shared.saved)
           history.replaceState(null, '', location.pathname)
           selectSemester(shared.sem)
         } else if (list[0]) selectSemester(list[0].semester)
@@ -41,10 +43,25 @@ export default function App() {
       .catch(() => setError('Could not load the course list.'))
   }, [])
 
+  // a share link pasted into a tab that already has the site open only changes the hash
+  useEffect(() => {
+    const onHash = () => fromHash(location.hash) && location.reload()
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
   function selectSemester(s: string) {
     setSem(s)
     setData(null)
     setSt(load(s))
+    setViewingShared(hasOwn(s))
+  }
+
+  function leaveShared(restore: boolean) {
+    if (!sem) return
+    closeShared(sem, restore)
+    setSt(load(sem))
+    setViewingShared(false)
   }
 
   // 2. semester data
@@ -76,8 +93,9 @@ export default function App() {
   const result = useMemo(() => {
     const r = generate(chosen.map((course) => ({ course, excluded })), { ...clashOptions(st.clashes), blocked: st.blocked, limit: LIMIT })
     const cmp = SORTS[st.sort].cmp
-    // fewer clashes always come first
-    r.schedules.sort((a, b) => a.clash - b.clash || cmp(a.stats, b.stats))
+    // fewer clashes always come first. A section without announced hours looks like free time, so those go after real ones.
+    const unknown = new Map(r.schedules.map((s) => [s, withoutHours(s).length]))
+    r.schedules.sort((a, b) => a.clash - b.clash || unknown.get(a)! - unknown.get(b)! || cmp(a.stats, b.stats))
     return r
   }, [chosen, excluded, st.clashes, st.blocked, st.sort])
 
@@ -92,7 +110,7 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).tagName === 'INPUT') return
+      if (['INPUT', 'SELECT'].includes((e.target as HTMLElement).tagName)) return
       if (e.key === 'ArrowRight') go(1)
       if (e.key === 'ArrowLeft') go(-1)
     }
@@ -100,14 +118,16 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [go])
 
-  const colorOf = useCallback((code: string) => st.codes.indexOf(code), [st.codes])
+  const colorOf = useCallback((code: string) => chosen.findIndex((c) => c.code === code), [chosen])
   const clashes = useMemo(() => (current ? findClashes(current) : []), [current])
   const shown = useMemo(() => new Map(current?.groups.map((g) => [g.course.code, g.sections.map((s) => s.id)]) ?? []), [current])
-  const noHours = chosen.filter((c) => c.sections.every((s) => !s.sessions.length)).map((c) => c.code)
+  const noHours = current ? withoutHours(current) : []
+  const gone = data ? st.codes.filter((c) => !byCode.has(c)) : []
 
   const flash = (msg: string) => {
     setToast(msg)
-    setTimeout(() => setToast(null), 2000)
+    clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(null), 2000)
   }
   const copy = async (text: string, msg: string) => {
     try {
@@ -160,7 +180,7 @@ export default function App() {
 
       <div className="grid flex-1 grid-cols-1 gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <aside className="min-w-0 space-y-3">
-          <CourseSearch index={index} selected={new Set(st.codes)} onAdd={(code) => update((s) => ({ ...s, codes: [...s.codes, code] }))} />
+          <CourseSearch index={index} selected={new Set(st.codes)} onAdd={(code) => update((s) => ({ ...s, codes: s.codes.includes(code) ? s.codes : [...s.codes, code] }))} />
           <CourseList
             courses={chosen}
             excluded={excluded}
@@ -211,6 +231,21 @@ export default function App() {
             </div>
           </div>
 
+          {viewingShared && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100">
+              <span className="mr-auto">You are viewing a shared plan. Your own courses are safe.</span>
+              <Btn onClick={() => leaveShared(true)}>Back to mine</Btn>
+              <Btn onClick={() => leaveShared(false)}>Keep this one</Btn>
+            </div>
+          )}
+
+          {gone.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+              <span className="mr-auto">{gone.join(', ')}: not on STARS this semester, so left out.</span>
+              <Btn onClick={() => update((s) => ({ ...s, codes: s.codes.filter((c) => !gone.includes(c)) }))}>Remove</Btn>
+            </div>
+          )}
+
           <Status total={total} truncated={result.truncated} impossible={result.impossible} noHours={noHours} hasCourses={!!chosen.length} />
 
           {current && (
@@ -253,7 +288,7 @@ function Status({ total, truncated, impossible, noHours, hasCourses }: { total: 
   if (impossible.length) msgs.push(`${impossible.join(', ')}: no section left. Re-enable sections or unblock hours.`)
   else if (hasCourses && !total) msgs.push('These courses always clash. Try enabling more sections, unblocking hours, or allowing clashes.')
   if (truncated) msgs.push(`Showing the best of the first ${total.toLocaleString()} schedules. Remove sections to narrow it down.`)
-  if (noHours.length) msgs.push(`${noHours.join(', ')}: hours not announced on STARS yet, so not shown on the grid.`)
+  if (noHours.length) msgs.push(`${noHours.join(', ')}: hours not announced on STARS yet, so not shown on the grid. They may clash once announced.`)
   if (!msgs.length) return null
   return (
     <div className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">

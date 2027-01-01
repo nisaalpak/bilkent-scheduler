@@ -26,6 +26,7 @@ the `bilkent-scheduler:` localStorage keys deliberately keep the old name: chang
   - `src/lib/schedule.ts`: generator. Uses per-day 14-bit masks and backtracking, stops at 20k results, has sort keys.
   - `src/lib/{time,format,search,storage,theme,colors}.ts`: helpers.
     - storage: localStorage key `bilkent-scheduler:v1:<sem>` and the share-link hash.
+    - opening a share link sets the visitor's own plan aside under `...:<sem>:own`; a banner lets them go back to it.
     - theme: key `bilkent-scheduler:theme`, values auto/light/dark.
   - `src/lib/cells.ts`: the blocks in each grid cell, shared by WeekGrid and `src/lib/png.ts` (PNG export on a plain canvas, always light).
   - `src/components/`: CourseSearch, CourseList, SectionPanel (lecturer filter), WeekGrid, ThemeSwitch.
@@ -40,6 +41,8 @@ the `bilkent-scheduler:` localStorage keys deliberately keep the old name: chang
   Clashing courses sit side by side in one cell, outlined red (amber if only a spare hour overlaps), and are listed above the grid.
 - Semester codes are YYYYT, where T is 1 (Fall), 2 (Spring) or 3 (Summer). The scraper keeps the semester STARS marks as current plus any newer one.
 - STARS gives no room information. Hours for upcoming semesters fill in over time, and the UI says when they are missing.
+- Some courses (HUM 112) have hours for only part of their sections. Schedules using a section without hours sort after the others and show a warning.
+- The scraper keeps the old data when STARS returns nothing or under half of the previous courses.
 - Data cache-busting: `semesters.json` is fetched with no-cache, and `courses.json` with `?v=<scrapedAt>`.
 - Dark mode uses a `data-theme` attribute on `<html>`, set before first paint by an inline script in `index.html`.
 

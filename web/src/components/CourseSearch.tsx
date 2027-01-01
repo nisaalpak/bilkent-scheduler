@@ -11,9 +11,11 @@ interface Props {
 export function CourseSearch({ index, selected, onAdd }: Props) {
   const [q, setQ] = useState('')
   const [active, setActive] = useState(0)
+  const [open, setOpen] = useState(false)
   const results = useMemo(() => searchCourses(index, q), [index, q])
 
   const add = (c: Course) => {
+    if (selected.has(c.code)) return
     onAdd(c.code)
     setQ('')
     setActive(0)
@@ -25,7 +27,9 @@ export function CourseSearch({ index, selected, onAdd }: Props) {
       <input
         id="course-search"
         value={q}
-        onChange={(e) => { setQ(e.target.value); setActive(0) }}
+        onChange={(e) => { setQ(e.target.value); setActive(0); setOpen(true) }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, results.length - 1)) }
           if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)) }
@@ -36,8 +40,9 @@ export function CourseSearch({ index, selected, onAdd }: Props) {
         autoComplete="off"
         className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm shadow-sm outline-none placeholder:text-stone-400 focus:border-stone-500 focus:ring-2 focus:ring-stone-300 dark:border-stone-700 dark:bg-stone-900 dark:focus:ring-stone-700"
       />
-      {q && (
-        <ul className="absolute z-20 mt-1 max-h-80 w-full overflow-auto rounded-lg border border-stone-200 bg-white py-1 shadow-lg dark:border-stone-700 dark:bg-stone-900">
+      {open && q && (
+        // preventDefault keeps the focus in the input, so a click on a result lands before the list closes
+        <ul onMouseDown={(e) => e.preventDefault()} className="absolute z-20 mt-1 max-h-80 w-full overflow-auto rounded-lg border border-stone-200 bg-white py-1 shadow-lg dark:border-stone-700 dark:bg-stone-900">
           {results.length === 0 && <li className="px-3 py-2 text-sm text-stone-500">No course matches “{q}”.</li>}
           {results.map((c, i) => {
             const has = selected.has(c.code)

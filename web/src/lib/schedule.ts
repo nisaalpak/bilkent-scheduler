@@ -35,7 +35,7 @@ export function overlapHours(a: Mask, b: Mask): number {
   return n
 }
 
-/** Sections of one course that meet at exactly the same times. Picking any of them gives the same week. */
+/** Sections of one course that meet at exactly the same times, with the same kind of hours. Picking any of them gives the same week. */
 export interface Group {
   course: Course
   sections: Section[]
@@ -83,7 +83,9 @@ export function buildGroups(p: Pick, opts: Options): Group[] {
     const hard = opts.spareBusy ? m.hard.map((h, d) => h | m.spare[d]) : m.hard
     const soft = opts.spareBusy ? emptyMask() : m.spare
     if (overlaps(hard, opts.blocked)) continue
-    const key = `${hard.join(',')}|${soft.join(',')}`
+    // spare hours and lab/lecture kinds are part of the key: a group is drawn with its first section's labels
+    const kinds = s.sessions.map((x) => `${x.day}${x.start}-${x.end}${x.kind}`).sort()
+    const key = `${m.hard.join(',')}|${m.spare.join(',')}|${kinds.join(',')}`
     const g = byKey.get(key)
     if (g) g.sections.push(s)
     else byKey.set(key, { course: p.course, sections: [s], hard, soft })
@@ -145,6 +147,9 @@ export function generate(picks: Pick[], opts: Options): Result {
   }
   return { schedules, truncated, impossible }
 }
+
+/** Courses of a schedule whose picked section has no hours on STARS yet. Its real hours may still clash. */
+export const withoutHours = (s: Schedule): string[] => s.groups.filter((g) => !g.sections[0].sessions.length).map((g) => g.course.code)
 
 export interface Clash {
   day: number
